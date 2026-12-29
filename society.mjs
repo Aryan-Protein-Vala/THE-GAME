@@ -1,3 +1,4 @@
+import {link,openShop} from './bonds.mjs'
 import {clear,mines,dist,houses} from './map.mjs'
 export const projects=['Food market','Tool stall','Sun beacon','Orchard','Lantern walk','Watchtower']
 export const hour=w=>(8+w.time/9)%24
@@ -52,6 +53,8 @@ export function live(w,dt,record){
  }
  const c=w.cash
  for(let [i,b] of w.bots.entries()){
+ if(b.interrupt){if(!b.angry)b.moving=0;continue}
+ openShop(w,b)
  b.wait-=dt;b.moving=0;b.left-=dt;if(b.left<=0)b.act=''
  if(i===3||i===7){
  let courier=i===3
@@ -65,7 +68,12 @@ export function live(w,dt,record){
  b.task='Choosing work'
  let animate=(act,t)=>{Object.assign(b,{act,left:t,duration:t,wait:t})}
  if(job==='Mining'){
+ if(w.stock[b.ix]&&w.claims?.[b.ix]){
+ let winner=w.bots.find(t=>t.name===w.claims[b.ix])
+ if(winner&&winner!==b)link(winner,b,-1)
+ }
  if(!w.stock[b.ix]){
+ w.claims??={};w.claims[b.ix]=b.name
  w.stock[b.ix]=26;b.load++;b.energy-=5;animate('mine',1.2);b.task='Breaking stone';continue
  }
  b.wait=.45;continue
@@ -84,8 +92,10 @@ export function live(w,dt,record){
  b.load-=2;c.Guild-=6;b.purse+=6;b.deals++;w.trade++;w.owner=b.name;w.phase=1;w.clock=5
  record(w,b.name+' won the guild order for 6 crowns.');w.news=b.name+' won the guild order';w.newsUntil=w.time+4
  }else if(i<8){
- let buyer=w.bots.slice(8).find(t=>t.purse>=4&&dist(t,b)<4)
- if(buyer){buyer.load+=2;buyer.purse-=4;b.load-=2;b.purse+=4;b.deals++;buyer.deals++;record(w,buyer.name+' bought two supplies from '+b.name+' for 4.')}
+ let rival=w.bots.find(t=>t.name===w.owner)
+ if(w.phase&&rival&&b.lastRival!==w.owner&&b!==rival){link(b,rival,-1);b.lastRival=w.owner}
+ let buyer=w.bots.slice(8).find(t=>!t.interrupt&&t.purse>=4&&(b.affinity[t.name]||0)>-3&&dist(t,b)<4)
+ if(buyer){link(buyer,b,1);buyer.load+=2;buyer.purse-=4;b.load-=2;b.purse+=4;b.deals++;buyer.deals++;record(w,buyer.name+' bought two supplies from '+b.name+' for 4.')}
  }
  }
  if(job==='Building'&&b.purse>=6){b.works++;b.purse-=6;fund(w,b.name,record);animate('hammer',1.4);continue}
@@ -95,6 +105,9 @@ export function live(w,dt,record){
  b.load-=2;b.purse+=5;c.Elders-=5;b.deals++;w.trade++;record(w,b.name+' supplied the watch for 5 crowns.')
  }
  if(b.purse>=6&&(i<8||b.purse>=10)){go(b,'Building',[0,-12]);continue}
+ let shop=w.shops.find(s=>s.owner===b.name)
+ if(shop&&w.time>(b.shift||0)){go(b,'Tending shop',[shop.x,shop.z+1]);b.shift=w.time+58;continue}
+ if(job==='Tending shop'){b.task='Serving customers';b.wait=9;continue}
  if(b.energy<12||(hour(w)>21||hour(w)<5)&&b.energy<65){go(b,'Resting',homes[i]);continue}
  if(b.energy<34&&b.purse&&w.stage){go(b,'Eating',[-5,5]);continue}
  if(i>=8){

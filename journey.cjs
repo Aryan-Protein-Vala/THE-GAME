@@ -1,0 +1,23 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||process.env.HOME+'/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',args:['--enable-unsafe-swiftshader']})
+ try{
+ const p=await browser.newPage({viewport:{width:1200,height:760}});p.setDefaultTimeout(12000)
+ let errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+ await p.goto('http://127.0.0.1:'+(process.env.PORT||4173));await p.click('#enter')
+ await p.waitForSelector('#prompt:not(:empty)');await p.keyboard.press('r')
+ await p.waitForSelector('[data-cmd="hand"]')
+ await p.screenshot({path:'previews/meeting.png'})
+ await p.click('[data-cmd="hand"]')
+ await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Familiar'))
+ await p.keyboard.press('j')
+ await p.waitForSelector('details')
+ await p.screenshot({path:'previews/people.png'})
+ await p.click('#close');await p.reload();await p.click('#enter')
+ await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Familiar'))
+ await p.keyboard.press('x')
+ await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Enemy'))
+ assert.deepEqual(errors,[])
+ console.log('Handshake, journal, solo reload and hostile encounter verified')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

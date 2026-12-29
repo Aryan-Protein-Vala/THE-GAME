@@ -1,19 +1,57 @@
-# The Living Realm — Alderfall
+# The Living Realm — Age of Oaths
 
-Open LivingRealm.html for offline solo play in a desktop WebGL 2 browser with keyboard and mouse. The save stays in that browser for that URL. Version one remains in v1/LivingRealm.html.
+A small desktop fantasy sandbox about a village that grows while you make friends, enemies and a living. Fifteen named residents share a world of 90 crowns. Merchants buy supplies, miners compete with you for the same deposits, and villagers can fund construction without you.
 
-Double-click Play Alderfall.command on this Mac or run npm start, then visit http://127.0.0.1:4173 and choose Join shared village in two windows. Solo and shared progress are separate. Shared village snapshots are written every 15 seconds to .alderfall-PORT.json. A departing player returns their coins to the elders. Shared characters are temporary. The default server only accepts connections from this Mac. For a private trusted Wi-Fi playtest, run HOST=0.0.0.0 PORT=4174 node server.mjs and open the host computer's LAN address at port 4174. No public hosting, real money, accounts or production security. Do not expose this test server to the internet.
+![Meeting Lark in Alderfall](previews/meeting.png)
 
-Use WASD, Shift to sprint, drag or left and right arrows to look around, scroll to zoom, E to interact, Space to slash, Q to dodge and L for the ledger. Bring two ore and one rune to the guild and invest six crowns at the keep. Villagers compete for guild orders and invest their own earnings. Six projects change the map. Later contributions fund patrols. Try helping the blacksmith while the forge is active, or speaking to Sable after a wisp fight. Online play continues while the ledger is open.
+## Play
 
-## Living village
+Open **LivingRealm.html** in a desktop browser with WebGL 2, a keyboard and a mouse. No account or internet connection is needed for solo play. The first load can take a few seconds. Saves live in the browser for that URL. The downloaded file and localhost have separate saves.
 
-The shared village runs while the server is up, including when there are no players. Solo resumes from its local save. Both modes simulate up to ten minutes of missed village activity on load. The solo ledger pauses simulation. L opens standings and accounts. A full day takes 216 seconds.
+On the development Mac, double-click **Play Alderfall.command**. On another computer, install Node.js (tested with Node 25), run `npm ci` and `npm start`, then open http://127.0.0.1:4173/. Choose **Join shared village** in two windows to try co-op.
 
-Sell individual ore near Moss or Vale with T for two crowns when they have money. Watch for the gold warning ring and tap F just before the strike, then use Space to counter. Dodge with Q. Late attacks can be queued. The wolf Beastman has higher base damage and a longer lunge.
+## First trip
+
+Meet Lark beside the south road. Offer a handshake. Mine a blue crystal, return and share some ore. Find your new request in the field journal. Every villager has a separate opinion of you. You can choose a destination in the journal and follow the gold marker.
+
+| Input | Action |
+| --- | --- |
+| WASD, Shift | Walk, sprint |
+| Drag or left/right arrows, scroll | Rotate view, zoom |
+| R | Meet the nearest resident or use a shop |
+| J | Read memories, requests, friendships, rivalries and shop records. Track a person or shop |
+| E | Mine, sell at the guild, hammer at the forge, invest or use a landmark |
+| T | Sell one ore to Moss or Vale if they have money and trust you |
+| Space, Q, F | Combo, dodge, timed guard. Guard as the warning turns gold, then counter |
+| X | Intentionally attack a nearby villager. Ordinary attacks target monsters |
+| L | Inspect the ledger, see village standings or restart solo |
+| Esc | Close the current panel or open the ledger |
+
+### What changes the village
+
+- The guild buys two ore and a rune for six crowns. Follow the shipment to the forge and help the smith. Invest earnings with the elder. After six projects, further contributions fund patrols.
+- Villagers can establish six stocked stalls. Prices depend on trust. Supplies include healing honey, weapon oil and rune tea. Residents can shop too.
+- Witnesses remember violence. Fighters can retaliate, other villagers may flee, and injured residents stop working. A downed resident recovers after 38 seconds or can be healed with a rune. Making amends requires more than healing.
+- A day takes 216 seconds. The solo ledger and conversations pause play. The shared simulation continues. Both modes catch up for up to ten minutes after loading a saved world.
+
+<details>
+<summary>Hidden requests and ending spoilers</summary>
+
+Build trust through a handshake and gifts. Trusted builders ask you to fund a project, hunters ask for two wisp victories, and merchants ask for an ore sale. Complete the deed after receiving the request, then return and choose Talk. Each request grants a lasting perk, once per profession. Earn three sworn friends, defeat the northern guardian and bring three runes to the bell. Press E while the guardian is down. Starcall (C) heals allies and hits nearby wisps on a 22-second cooldown. Losing all sworn friends interrupts that power until you rebuild trust.
+
+</details>
+
+## Shared play and privacy
+
+This server is for trusted playtests. It defaults to loopback, accepts up to eight connections, and has no public account system, moderation or transport encryption. For private Wi-Fi testing only, use `HOST=0.0.0.0 PORT=4174 node server.mjs` and connect through the host's LAN address. Do not expose the server to the public internet.
+
+World snapshots are saved every 15 seconds and on normal shutdown to .alderfall-PORT.json. The returning browser's local profile key restores relationships, quests, achievements and learned perks. Shared backpacks and positions reset on disconnect and coins return to the treasury. A second simultaneous connection with the same profile gets a guest identity. Clearing browser storage loses access to the original profile. Keep snapshots and profile keys private.
 
 ## Development
 
-Node 25 was used. npm ci installs dependencies. npm run build bundles the standalone pages. Restart the server after rebuilding. npm test runs simulation checks. With a running local server, node coop.mjs tests two clients and npm run browser captures screenshots using the local cached Chromium binary. To repack the four GLBs run python3 pack.py before building.
+- `npm run build` bundles the offline and server pages. Restart the server after rebuilding.
+- `npm test` runs progression, economy, idle-world, relationship, combat, shop, ending and reconnect tests. The restart test uses a temporary world and port 4297.
+- With the server running, `node coop.mjs` checks two clients and `npm run journey` exercises a social encounter in Chromium. Set CHROMIUM to your local executable path for the browser test.
+- `python3 pack.py` repacks the four character GLBs before bundling. The older prototypes are in v1 and v2. The last pre-social build is commit 7b213cd.
 
-Character models and animations by Kay Lousberg, KayKit Adventurers CC0, https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (assets/LICENSE.txt). Three.js MIT license included in the bundle. Scenery and game logic are original. No city game code or Overgeared assets were imported.
+Character models and animations by [Kay Lousberg, KayKit Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0), CC0 (assets/LICENSE.txt). Three.js MIT license is included in the bundle. The game world, characters' stories and quests are original.

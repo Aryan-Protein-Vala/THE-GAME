@@ -142,6 +142,30 @@ export function valley(scene){
  for(let j=-3;j<=3;j++)make(g,i?light:0xc74b18,j*.37,1.22,0,.2,.22,.23,rock)}
  return g
  })
+ const shops=[]
+ function newShop(s){
+ const stall=group(scene,s.x,0,s.z),awning=[0xb66023,0x3a6575,0x654788][s.type]
+ make(stall,beam,0,.55,0,2.8,1.1,1.2)
+ for(let j of [-1,1]){
+ make(stall,beam,j*1.29,1.34,0,.13,2.7,.13)
+ make(stall,light,j*1.27,2.14,.35,.19,.27,.19,cyl)
+ }
+ for(let i=-4;i<=4;i++){
+ make(stall,i%2?awning:plaster,i*.36,2.61,0,.36,.12,2.3).rotation.x=.26
+ make(stall,i%2?awning:plaster,i*.36,2.18,1.07,.36,.32,.12)
+ }
+ make(stall,awning,0,.6,.63,1.03,.87,.06)
+ make(stall,light,0,.59,.69,.4,.4,.07,box,.785)
+ batch(stall)
+ const bottles=[]
+ for(let j=0;j<4;j++){
+ let bottle=group(scene,s.x+(j-1.5)*.51,1.24,s.z)
+ make(bottle,[0xe89a1f,0x1bdaba,0xc688fa][s.type],0,0,0,.17,.22,.17,rock)
+ make(bottle,beam,0,.22,0,.08,.13,.08,cyl)
+ bottles.push(bottle)
+ }
+ shops.push(bottles)
+ }
  const orchard=group(scene),walk=group(scene),watch=group(scene)
  for(let x of [-14,-10,-6])for(let z of [17,20]){
  make(orchard,beam,x,1.2,z,.17,2.4,.17,cyl)
@@ -179,6 +203,10 @@ export function valley(scene){
  }
  
  return (w,dt)=>{
+ for(let [i,s] of (w.shops||[]).entries()){
+ if(!shops[i])newShop(s)
+ shops[i].forEach((b,j)=>b.visible=j<s.stock)
+ }
  let day=(w.time/9+8)%24,night=T.MathUtils.smoothstep(Math.abs(day-12),5,8)
  sky.material.uniforms.night.value=night;sun.color.copy(warm).lerp(blue,night)
  sun.intensity=2.36-night*1.34;hemi.intensity=1.48-night*.79

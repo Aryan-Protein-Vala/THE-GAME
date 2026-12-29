@@ -1,3 +1,4 @@
+import {ring,call,action,people,closest,bond,wound,life,init,maxHP} from './bonds.mjs'
 import {live,fund} from './society.mjs'
 import {sites,mines,clear,dist} from './map.mjs'
 export * from './map.mjs'
@@ -26,12 +27,10 @@ export function focus(w,p){
 }
 function use(w,p,id,q){
  if(!q||dist(q,p)>4.2)return
+ let keeper=w.locals?.find(b=>b.site===q.i&&b.job===q.name)
+ if(keeper&&(keeper.down>w.time||p.bonds?.[keeper.name]?.attacks||p.bonds?.[keeper.name]?.trust<=-3))return tell(w,p,keeper.name+' is unavailable • R to make peace')
  const c=w.cash,s=t=>tell(w,p,t)
- if(q.bot){
- let b=w.bots.find(b=>b.name===q.name)
- if(b.name==='Sable'&&p.kills&&!p.secret){p.secret=1;s('Hidden oath • Ring the north bell with 3 runes');return}
- s(b.name+'  /  '+(b.name==='Sable'?'Prove yourself against a wisp. Then find me again.':b.load?'I have ore for the guild.':b.job==='Scout'?'The big wisp guards the north bell.':b.job==='Miner'?'There’s a well west of the ore field.':'Sable knows the old rites.'));return
- }
+ if(q.bot)return action(w,p,id,w.bots.find(b=>b.name===q.name),'talk')
  switch(q.name){
  case 'Rune ore':
  if(w.stock[q.i]>0)return s('This vein is depleted')
@@ -49,11 +48,12 @@ function use(w,p,id,q){
  if(p.coins<6)return s('Invest six crowns to grow the village')
  p.coins-=6;p.works++;fund(w,id,record);s(['Market raised','Tool stall opened','The beacon burns'][w.stage-1]||'Patrol funded');break
  case 'Sunwell':
- p.hp=p.craft?8:6
- if(p.craft===1){p.craft=2;s('Wellsteel • Maximum health increased to 8');record(w,id+' discovered wellsteel.');break}
+ p.hp=maxHP(p)
+ if(p.craft===1){p.craft=2;p.hp=maxHP(p);s('Wellsteel • Maximum health increased to 8');record(w,id+' discovered wellsteel.');break}
  if(p.kills&&!p.secret){p.secret=1;s('Hidden oath • Carry 3 runes to the north bell')}
  else s('Health restored • The water remembers fallen wisps');break
  case 'North bell':
+ if(ring(w,p,id))return
  if(p.secret!==1)return s('The bell is silent. Seek Sable or the Sunwell.')
  if(p.runes<3||!w.foes[6].dead)return s('Slay the guardian and bring 3 runes')
  p.runes-=3;p.secret=2;record(w,id+' became a Dawnkeeper.');s('Dawnkeeper • Your blade now strikes twice as hard');break
@@ -63,15 +63,45 @@ function use(w,p,id,q){
 function act(p,name,dur){p.act=name;p.left=dur;p.hit=false;p.duration=dur}
 function playerStep(w,p,id,u,dt){
  p.inv-=dt;p.left-=dt
+ if(u.action==='call')call(w,p,id)
+ if(p.left<=0&&p.socialQueue){u.action=u.action||p.socialQueue;p.socialQueue=''}
+ if(u.action?.includes(':')){
+ let [cmd,index]=u.action.split(':'),b=people(w)[Number(index)]
+ if(!b)return
+ if(cmd==='visit'){
+ if(dist(p,b)<=3.3&&!b.angry){b.busy=w.time+8;b.yaw=Math.atan2(p.x-b.x,p.z-b.z)}
+ return
+ }
+ if(p.left>0){p.socialQueue=u.action;return}
+ if(cmd==='hurt'){u.action='hurt';p.target=b.name}
+ else{
+ if(cmd!=='buy'&&dist(b,p)>3.3)return
+ p.yaw=Math.atan2(b.x-p.x,b.z-p.z)
+ if(cmd==='hand'&&dist(p,b)>1.02&&!b.angry){
+ let x=b.x-Math.sin(p.yaw)*1.02,z=b.z-Math.cos(p.yaw)*1.02
+ if(clear(x,z)) {p.x=x;p.z=z}
+ }
+ action(w,p,id,b,cmd)
+ if(!b.angry)b.busy=w.time+1
+ act(p,'social',.75);return
+ }
+ }
+ if(u.action==='hurt'&&p.left<=0){
+ let b=people(w).find(b=>b.name===p.target)||closest(w,p,2.9);p.target=''
+ if(!b||dist(b,p)>2.95||b.down>w.time)return tell(w,p,'Move within sword reach of a standing villager')
+ p.yaw=Math.atan2(b.x-p.x,b.z-p.z);p.victim=b.name;p.combo=0
+ act(p,'attack0',.58)
+ }
+
  if(u.action==='trade'){
- let b=w.bots.find(b=>b.job==='Merchant'&&dist(p,b)<3&&b.purse>=2)
- if(b&&p.ore){p.ore--;b.load++;b.purse-=2;p.coins+=2;b.deals++;record(w,b.name+' bought ore from '+id+' for 2.');tell(w,p,'Sold one ore for 2 crowns')}
+ let cost=p.talents?.merchant?3:2;let b=w.bots.find(b=>b.job==='Merchant'&&dist(p,b)<3&&b.purse>=cost&&!(b.down>w.time)&&!p.bonds?.[b.name]?.attacks&&!(p.bonds?.[b.name]?.trust<0))
+ if(b&&p.ore){p.ore--;b.load++;b.purse-=cost;p.coins+=cost;b.deals++;p.sales=(p.sales||0)+1;record(w,b.name+' bought ore from '+id+' for '+cost+'.');tell(w,p,'Sold one ore for '+cost+' crowns')}
  else tell(w,p,'Bring ore to a merchant with 2 crowns')
  }
  if(p.left>0&&p.left<.29&&['strike','roll','parry'].includes(u.action))p.queue=u.action
  if(p.left<=0&&p.queue){u.action=u.action||p.queue;p.queue=''}
  if(u.action==='parry'&&p.act?.startsWith('attack')&&p.hit){p.left=0;p.queue=''}
- 
+
  if(p.left<=0){p.act='';p.moving=0
  let a=u.x||0,b=u.z||0,len=Math.hypot(a,b)
  if(len){p.yaw=Math.atan2(a,b);p.moving=u.run?2:1}
@@ -95,11 +125,20 @@ function playerStep(w,p,id,u,dt){
  let speed=p.act==='roll'?6.7:p.act.startsWith('attack')&&!p.hit&&w.foes.some(f=>!f.dead&&dist(p,f)>1.65&&dist(p,f)<4)?(p.k===2?4:2.4):p.moving===2?(p.k===0?8.4:7):p.moving?3.6:0
  let x=p.x+Math.sin(p.yaw)*dt*speed,z=p.z+Math.cos(p.yaw)*dt*speed
  if(clear(x,p.z))p.x=x;if(clear(p.x,z))p.z=z
+ if(speed&&p.act!=='roll')for(let resident of people(w)){
+ let d=dist(p,resident)
+ if(d>0&&d<.82&&!(resident.down>w.time)){
+ let a=near(resident,p),nx=resident.x+Math.sin(a)*.82,nz=resident.z+Math.cos(a)*.82
+ if(clear(nx,nz)){p.x=nx;p.z=nz}
+ }
+ }
  if(p.act&&!p.hit&&p.left<=p.duration*.49){
  p.hit=true
- if(p.act.startsWith('attack')){
+ if(p.victim){
+ wound(w,p,id,people(w).find(b=>b.name===p.victim));p.victim=''
+ }else if(p.act.startsWith('attack')){
  for(let f of w.foes)if(!f.dead&&dist(p,f)<3.05&&Math.cos(near(p,f)-p.yaw)>.03){
- let damage=((p.k===2?2:1)+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+(p.riposte>w.time?4:0)
+ let damage=((p.k===2?2:1)+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+(p.riposte>w.time?4:0)+(p.talents?.hunter?1:0)+(p.oil>w.time?2:0)
  f.hp-=damage;f.damage=damage;f.flash=.24
  if(p.combo===2||p.riposte>w.time){
  let x=f.x+Math.sin(p.yaw)*1.35,z=f.z+Math.cos(p.yaw)*1.35
@@ -109,13 +148,13 @@ function playerStep(w,p,id,u,dt){
  if(f.hp<=0){f.wind=0;f.dead=f.max>3?65:25;p.kills++;p.runes+=f.max>3?3:1;tell(w,p,f.max>3?'Guardian fallen • +3 runes':'Wisp defeated • +1 rune')}
  }
  p.riposte=0
- }else if(p.act!=='roll'&&p.act!=='parry'){use(w,p,id,p.q);delete p.q}
+ }else if(p.act!=='social'&&p.act!=='roll'&&p.act!=='parry'){use(w,p,id,p.q);delete p.q}
  }
 }
 export function step(w,inputs,dt){
- w.time+=dt;w.stock=w.stock.map(t=>Math.max(0,t-dt))
+ init(w);w.time+=dt;w.stock=w.stock.map(t=>Math.max(0,t-dt))
  for(let [id,p] of Object.entries(w.players)){let u=inputs[id]||{};playerStep(w,p,id,u,dt);u.action=''}
- live(w,dt,record)
+ life(w,dt);live(w,dt,record)
  let c=w.cash
  w.clock-=dt
  if(w.phase&&w.clock<=0){
@@ -138,7 +177,7 @@ export function step(w,inputs,dt){
  p.riposte=w.time+2;f.cd=2;f.flash=.21;f.damage=0;tell(w,p,'Perfect guard • Strike now for +4 damage');continue
  }
  p.hp-=f.max>3?2:1;p.inv=1
- if(p.hp<=0){p.x=0;p.z=16;p.hp=p.craft===2?8:6;p.inv=3;tell(w,p,'The watch rescued you • Bag intact')}
+ if(p.hp<=0){p.x=0;p.z=16;p.hp=maxHP(p);p.inv=3;tell(w,p,'The watch rescued you • Bag intact')}
  }
  }
  continue
