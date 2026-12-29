@@ -1,3 +1,4 @@
+import {items,awaken,storefront,staffed} from './items.mjs'
 import {dist,clear} from './map.mjs'
 export const anvil={x:9,z:-2},exchange={x:6,z:8}
 export const grades=['Plain','Fine','Rare','Epic','Legendary','Mythic']
@@ -16,12 +17,14 @@ export function sees(a,b){
 }
 export function report(w,p,id){
  p.report=undefined;p.wanted=w.time+65
+ if(w.strike)return
  const guard=w.bots[7]
  guard.angry=id;guard.until=w.time+16
  w.news='Watch alert • Finn is pursuing '+id;w.newsUntil=w.time+5
 }
 export function work(w,p,id,cmd){
  let tell=t=>say(w,p,t)
+ items(w,p,cmd)
  if(cmd==='duel'){
  let q=w.players[p.duel]
  if(q){endDuel(w,p,q,'Duel ended');return}
@@ -51,7 +54,7 @@ export function work(w,p,id,cmd){
  if(!p.blade||p.blade.dur===p.blade.max)return tell('No repairs needed')
  if(!p.ore)return tell('Repairs cost one ore')
  p.ore--;p.blade.max-=5
- if(p.blade.max<=0){p.blade=null;return tell('Blade retired • Integrity exhausted')}
+ if(p.blade.max<=0){p.shards=(p.shards||0)+3;p.blade=null;return tell('Blade retired • Integrity exhausted')}
  p.blade.dur=p.blade.max;return tell('Repaired • Maximum integrity −5')
  }
  if(!p.forge){
@@ -73,13 +76,18 @@ export function work(w,p,id,cmd){
  const maker=p.maker||'Alderfall',serial=w.serial=(w.serial||0)+1
  if(p.blade)p.reserve=p.blade
  p.blade={name:['River','Ember','Frost','Dusk','Star','Sun'][tier]+'fang',maker,serial,tier,dur:100,max:100}
+ awaken(p,p.blade)
+ if(tier===5){w.news=maker+' forged a mythic blade';w.newsUntil=w.time+8}
  if(tier>=4&&!w.firstBlade){w.firstBlade={...p.blade};w.news='Alderfall’s first '+grades[tier]+' blade • '+maker;w.newsUntil=w.time+9}
  return tell(grades[tier]+' '+p.blade.name+'  #'+serial+' • Forged by '+maker)
  }
  if(cmd==='price'){p.price=(p.price||0)%12+1;return tell('Next listing • '+p.price+' crowns')}
  if(cmd==='swap'){if(p.reserve)[p.blade,p.reserve]=[p.reserve,p.blade];return}
  if(!/^(list|collect|order[0-9]+)$/.test(cmd))return
- if(dist(p,exchange)>3)return tell('Visit the blade exchange southeast of the square')
+ const orderLot=w.market.find(s=>s.lot===Number(cmd.slice(5)))
+ const stall=storefront(w,cmd.startsWith('order')?orderLot?.owner:p.maker)
+ if(dist(p,exchange)>3&&(!stall||dist(p,stall)>3))return tell('Visit the exchange or the stall')
+ if(cmd.startsWith('order')&&!staffed(w,stall))return tell('This shop needs its owner or a paid clerk')
  if(!p.maker)return tell('Guest characters cannot sell gear. Join with a saved profile.')
  let mine=w.market.find(s=>s.owner===p.maker)
  if(cmd==='list'){
@@ -94,7 +102,7 @@ export function work(w,p,id,cmd){
  if(mine.item){if(p.blade)p.reserve=mine.item;else p.blade=mine.item}
  const due=(p.taxCarry||0)+mine.till*(150+(mine.levy||0)*(p.deeds>=5000?80:100))
  const fee=Math.floor(due/10000);p.taxCarry=due%10000
- w.cash.Elders+=fee;p.coins+=mine.till-fee;w.market.splice(w.market.indexOf(mine),1)
+ w.duties=(w.duties||0)+fee;w.cash.Elders+=fee;p.coins+=mine.till-fee;w.market.splice(w.market.indexOf(mine),1)
  return tell(mine.item?'Blade returned':'Collected '+(mine.till-fee)+' crowns • '+fee+' tax')
  }
  let order=w.market.find(s=>s.lot===Number(cmd.slice(5)))

@@ -29,7 +29,7 @@ export function valley(scene){
  }`}))
  const hemi=new T.HemisphereLight(0xfff8ed,0xb3b7ef,1.48);scene.add(sky,hemi)
  let sun=new T.DirectionalLight(0xffdfa1,2.36);sun.position.set(-26,37,-18);scene.add(sun);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-43,right:43,top:43,bottom:-43,far:125});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.035;sun.shadow.bias=-.00012
- const surface=(color,x,y,z,w,d)=>make(land,color,x,y,z,1,1,1,new T.PlaneGeometry(w,d,1,Math.ceil(d*2)).rotateX(-Math.PI/2))
+ const surface=(color,x,y,z,w,d)=>make(land,color,x,y,z,1,1,1,new T.PlaneGeometry(w,d,Math.ceil(w),Math.ceil(d*2)).rotateX(-Math.PI/2))
  surface(0x80a754,0,-.01,0,71,71)
  make(land,0x309ca7,0,-1,0,200,.4,200)
  for(let i=0;i<80;i++){
@@ -126,6 +126,16 @@ export function valley(scene){
  batch(land)
  const pos=land.children[0].geometry.attributes.position
  for(let i=0;i<pos.count;i++)if(pos.getY(i)>-.65)pos.setY(i,pos.getY(i)+groundY(pos.getX(i),pos.getZ(i)))
+ const brook=make(scene,0x2997a2,-29,-.08,-4,1.98,.055,7.42,cyl)
+ for(let i=0;i<12;i++)make(scene,i%2?0x94634a:0x84563c,-31.64+i*.48,.025,0,.45,.09,2.7)
+ for(let j of [-1,1]){
+ make(scene,beam,-29,.6,j*1.27,5.8,.09,.09)
+ for(let i of [-1,0,1])make(scene,beam,-29+i*2.6,.33,j*1.27,.13,.75,.13)
+ }
+ for(let i=0;i<10;i++){
+ const z=-9.2-i*.4
+ make(scene,i%2?0x93968d:0xa4a59a,0,groundY(0,z)-.04,z,3.5,.29,.41)
+ }
  const abyss=group(scene)
  make(abyss,0x281e35,116,-.55,0,33,1,33)
  for(let i=0;i<48;i++){
@@ -139,6 +149,17 @@ export function valley(scene){
  make(abyss,c,x,2,z,1,1,1,new T.TorusGeometry(.87,.12,7,28))
  }
  batch(abyss)
+ const arena=group(scene)
+ make(arena,0x353345,196,-.55,0,30,1,30)
+ for(let i=0;i<32;i++){
+ const a=i*Math.PI/16,c=i<16?0x4be7f2:0xf86548
+ make(arena,0x545268,196+15*Math.cos(a),1,15*Math.sin(a),1,4+i%4,1,cyl)
+ make(arena,c,196+5*Math.cos(a),.04,5*Math.sin(a),.48,.06,.48,cyl)
+ }
+ for(let j of [-1,1])for(let i=-2;i<=2;i++)make(arena,j>0?0x51c8e1:0xe05345,196+i*2,.03,j*10,1.85,.05,3)
+ batch(arena)
+ const seal=make(scene,0xffc56b,196,.12,0,5,5,1,new T.RingGeometry(.95,1,64))
+ seal.rotation.x=-Math.PI/2
  const orb=new T.MeshBasicMaterial({color:0xffbb4a})
  const gleam=new T.InstancedMesh(new T.SphereGeometry(.13,6,5),orb,8)
  let index=0
@@ -166,7 +187,7 @@ export function valley(scene){
  for(let j=-3;j<=3;j++)make(g,i?light:0xc74b18,j*.37,1.22,0,.2,.22,.23,rock)}
  return g
  })
- const shops=[]
+ const shops=[],stores=[]
  function newShop(s){
  const stall=group(scene,s.x,0,s.z),awning=[0xb66023,0x3a6575,0x654788][s.type]
  make(stall,beam,0,.55,0,2.8,1.1,1.2)
@@ -188,7 +209,14 @@ export function valley(scene){
  make(bottle,beam,0,.22,0,.08,.13,.08,cyl)
  bottles.push(bottle)
  }
- shops.push(bottles)
+ if(s.ownerPlot){
+ for(const b of bottles)b.visible=false
+ const blade=group(scene,s.x,1.21,s.z)
+ make(blade,0xe2ecff,0,.25,0,.12,1,.07)
+ make(blade,light,0,-.15,0,.42,.1,.12)
+ blade.rotation.z=-1.15
+ stores.push({stall,blade,dye:s.type})
+ }else shops.push(bottles)
  }
  const orchard=group(scene),walk=group(scene),watch=group(scene)
  for(let x of [-14,-10,-6])for(let z of [17,20]){
@@ -231,7 +259,24 @@ export function valley(scene){
  if(!shops[i])newShop(s)
  shops[i].forEach((b,j)=>b.visible=j<s.stock)
  }
+ for(const [i,s] of (w.stores||[]).entries()){
+ if(!stores[i])newShop({...s,type:s.dye,ownerPlot:true})
+ const shop=stores[i]
+ shop.blade.visible=w.market.some(m=>m.owner===s.owner&&m.item)
+ shop.blade.position.y=1.54+Math.sin(w.time*2)*.08
+ if(shop.dye!==s.dye){
+ const g=shop.stall.children[0].geometry,c=g.attributes.color
+ const colors=[0xb66023,0x3a6575,0x654788].map(v=>new T.Color(v))
+ for(let j=0;j<c.count;j++)if(Math.abs(c.getX(j)-colors[shop.dye].r)<.0001){
+ const v=colors[s.dye];c.setXYZ(j,v.r,v.g,v.b)
+ }
+ c.needsUpdate=true;shop.dye=s.dye
+ }
+ }
+ brook.position.y=-.08+.02*Math.sin(w.time*1.7)
+ seal.scale.setScalar(5-(w.war?.round||0))
  let day=(w.time/9+8)%24,night=T.MathUtils.smoothstep(Math.abs(day-12),5,8)
+ if(w.era==='Eclipse')night=Math.max(.68,night)
  sky.material.uniforms.night.value=night;sun.color.copy(warm).lerp(blue,night)
  sun.intensity=2.36-night*1.34;hemi.intensity=1.48-night*.79
  hemi.color.setHex(0xfff8ed).lerp(blue,night*.66);scene.fog.color.copy(haze).lerp(dusk,night)

@@ -21,7 +21,7 @@ for(const stream of [ssh.stdout,ssh.stderr])stream.on('data',chunk=>{
  if(!origin)return
  clearTimeout(timeout)
  check.close()
- server=spawn(process.execPath,['server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_ORIGIN:origin},stdio:['ignore','pipe','inherit']})
+ server=spawn(process.execPath,['server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),WAR_SECONDS:process.env.WAR_SECONDS||"600",PUBLIC_ORIGIN:origin},stdio:['ignore','pipe','inherit']})
  server.once('exit',()=>ssh.kill())
  server.stdout.once('data',async()=>{
  try{

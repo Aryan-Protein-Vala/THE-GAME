@@ -4,20 +4,22 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node check.mjs && node idle.mjs && node social-check.mjs && node reconnect.mjs && node hearth-test.mjs && node expansion-test.mjs",
+    "test": "node check.mjs && node idle.mjs && node social-check.mjs && node reconnect.mjs && node hearth-test.mjs && node expansion-test.mjs && node systems-check.mjs",
     "build": "node build.cjs",
     "browser": "node test.cjs",
     "start": "node server.mjs",
     "journey": "node journey.cjs",
     "playtest": "node browser5.cjs",
     "share": "node share.mjs",
-    "load": "node simulation-load.mjs"
+    "load": "node simulation-load.mjs",
+    "network": "node network-check.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@msgpack/msgpack": "^3.1.3",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "three": "^0.180.0",

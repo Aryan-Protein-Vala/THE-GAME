@@ -1,3 +1,6 @@
+import {decode} from '@msgpack/msgpack'
+import {hear,leaveAudio,audioLabel,voicePanel} from './voice.js'
+import {plots} from './items.mjs'
 import {chronicle} from './chronicle.js'
 import {danger,portal} from './frontier.mjs'
 import {groundY} from './map.mjs'
@@ -10,7 +13,8 @@ import {interactions,journal,nearby} from './social-ui.js'
 import {allies,finale,people,goods,relation,maxHP,init} from './bonds.mjs'
 import {wolf} from './wolf.js'
 import {hour,projects} from './society.mjs'
-import {sound,activate} from './effects.js'
+import {awakening} from './intro.js'
+import {sound,activate,ambience} from './effects.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -24,6 +28,7 @@ window.onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatri
 let scenery=valley(scene),oaths=oathEffects(scene)
 const key='alderfall-age2',saved=JSON.parse(localStorage.getItem(key)||'null')
 let k=saved?.players.You.k??2,w=realm(),id='You',playing=false,online=false,ws,keys={},pending='',yaw=0,pitch=.31,zoom=5.6,drag=false,stage=0,paused=false
+let personalKeys=[]
 let stepTime=0,oldCoins=0,oldHp=6,rigs=[],avatars=new Map(),preview,labels=[],sparks=[],time=0,last=0,ui=0,tick=0,shake=0
 const mobs=w.foes.map((f,i)=>wisp(scene,f.max>3,i))
 const warnings=mobs.map(()=>{
@@ -59,6 +64,8 @@ function actor(i,npc=false){
  let trail=new T.Mesh(new T.RingGeometry(1.75,1.91,36,1,.12,2.37),new T.MeshBasicMaterial({color:0xffeea9,transparent:true,side:T.DoubleSide,depthWrite:false}));root.add(trail);trail.position.y=1.07;trail.visible=false
  rig.scale.set(...[[1,1,1],[1,1.04,1],[1.1,1.11,1.1],[1.16,.82,1.16]][i])
  return {root,run(p,dt){
+ rig.rotation.x=p.grounded===false?-.16:p.sneaking?.24:0
+ rig.position.y=p.sneaking?-.19:0
  wag?.(time,p.moving);ward.visible=p.act==='parry'&&p.left>.24;sack.visible=!!p.load
  let a=p.act||(p.moving===2?'run':p.moving?'walk':'idle'),next=actions[a]||actions.idle
  if(next!==this.current||p.left>this.prev+.1){
@@ -115,6 +122,7 @@ function animate(name,p,dt,npc=false){
  let g=a.root,rate=1-Math.exp(-dt*22)
  g.position.lerp(new T.Vector3(p.x,p.y??groundY(p.x,p.z),p.z),rate)
  g.rotation.y+=Math.atan2(Math.sin(p.yaw-g.rotation.y),Math.cos(p.yaw-g.rotation.y))*rate
+ rigPose(a,p)
  if(name===id){
  if(p.left>(a.prev||0))sound(p.act==='roll'?'roll':p.act?.startsWith('attack')?'swing':'')
  if(p.hit&&!a.didHit&&['mine','hammer'].includes(p.act))sound('mine')
@@ -124,6 +132,10 @@ function animate(name,p,dt,npc=false){
  oldCoins=p.coins;oldHp=p.hp
  }
  a.run(p,dt)
+}
+function rigPose(a,p){
+ if(a.air&&p.grounded){burst(p.x,p.z,0xdabc8a,5);sound('step')}
+ a.air=p.grounded===false
 }
 function choose(i){
  k=i;if(preview)scene.remove(preview.root);preview=actor(i)
@@ -142,9 +154,15 @@ function start(shared){
  if(!shared&&saved&&saved.players.You.k!==k&&!confirm('Replace your solo save with a new character?'))return
  if(shared){
  online=true;ws=new WebSocket(location.origin.replace(/^http/,'ws'))
- ws.onopen=()=>ws.send(JSON.stringify({k,deltas:true,profile:document.body.hasAttribute('data-accounts')?undefined:localStorage.getItem('alder-profile')}))
- ws.onmessage=e=>{let msg=JSON.parse(e.data);if(msg.patch){apply(w,msg.patch);return}if(msg.profile){if(!localStorage.getItem('alder-profile')||!msg.guest)localStorage.setItem('alder-profile',msg.profile)}else if(msg.id)id=msg.id;else{w=msg.world;if(!playing&&w.players[id])begin()}}
- ws.onclose=e=>{$('multi').disabled=false;$('enter').disabled=false;$('multi').textContent=(e.reason||'Disconnected')+' • Try again';if(playing){$('modal').hidden=false;$('modal').innerHTML='<h2>Connection lost</h2><button id=restart>Return to title</button>';$('restart').onclick=()=>location.reload()}}
+ ws.binaryType='arraybuffer'
+ ws.onopen=()=>ws.send(JSON.stringify({k,binary:true,deltas:true,profile:document.body.hasAttribute('data-accounts')?undefined:localStorage.getItem('alder-profile')}))
+ ws.onmessage=e=>{let msg=typeof e.data==="string"?JSON.parse(e.data):decode(new Uint8Array(e.data));if(msg.personal){
+ const p=w.players[id]
+ for(const k of personalKeys)delete p[k]
+ personalKeys=Object.keys(msg.personal)
+ Object.assign(p,msg.personal);return
+ }if(msg.audio){hear(msg,w,id,yaw);return}if(msg.patch){apply(w,msg.patch);for(const [key,row] of Object.entries(msg.rows||{}))Object.assign(w.players[key],row);return}if(msg.profile){if(!localStorage.getItem('alder-profile')||!msg.guest)localStorage.setItem('alder-profile',msg.profile)}else if(msg.id)id=msg.id;else{w=msg.world;if(!playing&&w.players[id])begin()}}
+ ws.onclose=e=>{leaveAudio();$('multi').disabled=false;$('enter').disabled=false;$('multi').textContent=(e.reason||'Disconnected')+' • Try again';if(playing){$('modal').hidden=false;$('modal').innerHTML='<h2>Connection lost</h2><button id=restart>Return to title</button>';$('restart').onclick=()=>location.reload()}}
  }else{online=false;if(saved?.players.You.k===k){
  w=saved
  let elapsed=Math.min(600,Math.max(0,(Date.now()-(w.savedAt||Date.now()))/1000)),old=w.stage
@@ -175,7 +193,9 @@ function directory(){
 }
 $('prompt').onclick=()=>{if($('prompt').textContent.startsWith('Z'))pending='rift';else meet()}
 $('journal').onclick=directory
+let firstAt=-100
 function begin(){
+ if(!w.players[id].originDone&&!w.players[id].mined&&!w.players[id].kills)firstAt=w.time
  init(w)
  playing=true;completed=!!w.players[id].covenant;stage=w.stage;scene.remove(preview.root);$('intro').hidden=true;$('hud').hidden=false;ui=0
 }
@@ -195,6 +215,7 @@ function modal(win=false){
  $('again').onclick=()=>{if(online||confirm('Replace your solo village?')){playing=false;if(!online)localStorage.removeItem(key);location.reload()}}
 }
 $('book').onclick=()=>modal();$('action').onclick=()=>pending=$('action').textContent.startsWith('Z')?'rift':'use'
+$('voice').onclick=()=>{if(online&&playing){keys={};voicePanel(ws,w,id,dismiss)}}
 function hero(){
  keys={};paused=!online
  chronicle(w,w.players[id],a=>pending=a,dismiss)
@@ -202,6 +223,7 @@ function hero(){
 $('stats').onclick=hero
 window.onkeydown=e=>{
  if(!playing||e.repeat)return
+ if(e.code==='Escape'&&!contact&&$('modal').hidden&&!$('origin').hidden&&!w.players[id]?.forge){firstAt=-100;$('origin').hidden=true;return}
  if(contact){if(['Escape','KeyR','Tab'].includes(e.code))dismiss();return}
  if(e.code==='Tab'){e.preventDefault();if($('modal').hidden)directory();else $('close')?.click();return}
  if(e.code==='Escape'&&w.players[id]?.forge&&$('modal').hidden){pending='cancel';return}
@@ -209,14 +231,17 @@ window.onkeydown=e=>{
  if(!$('modal').hidden)return
  keys[e.code]=true
  if(e.code==='Space'){e.preventDefault();pending='jump'}
+ if(e.code==='KeyO')r.domElement.requestPointerLock?.()?.catch(()=>{})
  if(e.code==='KeyP')hero()
  if(e.code==='KeyJ')pending='strike'
+ if(e.code==='KeyK')pending='sneak'
  if(e.code==='KeyG')pending='steal'
  if(e.code==='KeyZ')pending='rift'
  if(e.code==='Digit4')pending='call'
  if(/^Digit[123]$/.test(e.code))pending='skill'+e.code[5]
  if(e.code==='KeyM')equipment()
  if(e.code==='KeyB')pending='temper'
+ if(e.code==='KeyN'&&online)$('voice').click()
  if(e.code==='KeyV')pending='duel'
  if(e.code==='KeyE')pending='use'
  if(e.code==='KeyF')pending='parry'
@@ -234,7 +259,7 @@ window.onpointerup=e=>{
  if(drag&&moved<6&&e.pointerType==='mouse'&&!contact&&$('modal').hidden)pending=e.button===2?'parry':'strike'
  drag=false
 }
-window.onpointermove=e=>{if(drag){moved+=Math.abs(e.movementX)+Math.abs(e.movementY);yaw+=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,.03,1.12)}}
+window.onpointermove=e=>{if(drag||document.pointerLockElement){moved+=Math.abs(e.movementX)+Math.abs(e.movementY);yaw+=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,.03,1.12)}}
 window.onwheel=e=>{if($('modal').hidden)zoom=T.MathUtils.clamp(zoom+e.deltaY*.004,3,11)}
 let stickX=0,stickZ=0,stickRun=false
 touchControls($('pad'),(x,z,run)=>{stickX=x;stickZ=z;stickRun=run},cmd=>{
@@ -262,6 +287,9 @@ function radar(p,target){
  c.rotate(yaw);c.fillStyle='white';c.beginPath();c.moveTo(0,-17);c.lineTo(11,11);c.lineTo(0,6);c.lineTo(-11,11);c.fill();c.restore()
 }
 function hud(p){
+ awakening(p,w.time-firstAt);ambience(p,hour(w),yaw)
+ $('voice').hidden=!online
+ if(online){$('voice').textContent=audioLabel();$('voice').classList.toggle('hot',audioLabel().includes('MIC'))}
  let {target,here}=focus(w,p)
  let selected=track.startsWith('@')?w.shops.find(s=>s.owner===track.slice(1)):people(w).find(b=>b.name===track)
  if(track==='forge')selected={...anvil,name:'Bram’s forge'}
@@ -286,6 +314,12 @@ function hud(p){
  $('task').innerHTML='<small>ABYSSAL RIFT　 /　 '+(p.ash||0)+' ash</small><br>North · Penance　 South · Return<br>West · Market　 East · Forge'
  $('action').textContent=dist(p,portal)<3?'Z　 Return':'E　 Interact'
  }else if(dist(p,{x:0,z:-31})<3)$('prompt').textContent='Z　 Step into the Rift'
+ if(p.sneaking)$('area').textContent+=' · SNEAK'
+ if(p.zone==='arena'||p.watch){
+ $('task').textContent=p.watch?'Spectator · Drag to orbit · P to leave':'Seal · '+(p.side?'Eclipse':'Dawn')+' · '+p.warHP+' HP'
+ $('action').textContent=''
+ $('area').textContent='THE CROWN ARENA'
+ }
  if(w.war)$('news').textContent=['Gate siege','Generals clash','Throne duel'][w.war.round]+' • '+w.war.score.map(Math.floor).join(' / ')
  let n=0
  function tag(x,y,z,name){
@@ -298,9 +332,13 @@ function hud(p){
  if(dist(p,exchange)<13)tag(6,3,8,'Blade exchange')
  if(target.name==='Rune ore')tag(target.x,2.2,target.z,'◆')
  for(let b of people(w))if(dist(p,b)<5||selected===b)tag(b.x,b.down>w.time?.9:2.52,b.z,b.name+' · '+(b.wind>0?'⚠ Guard':b.down>w.time?'Wounded':b.vital<8?b.vital+'/8':b.task||b.job))
+ for(const [x,z] of plots)if(dist(p,{x,z})<9){
+ const shop=w.stores?.find(s=>s.x===x&&s.z===z)
+ tag(x,shop?3.2:1,z,shop?shop.owner+' · '+(shop.paid>w.time?shop.clerk+' on duty':'M · Shop'):'M · Vacant plot')
+ }
  for(let s of w.shops)if(dist(p,s)<9)tag(s.x,3,s.z,s.owner+' · '+goods[s.type])
  for(let [i,q] of Object.entries(w.players))if(i!==id&&dist(p,q)<45)tag(q.x,2.5,q.z,i)
- for(let f of w.foes)if(!f.dead&&dist(f,p)<9)tag(f.x,f.max>3?3.4:2.4,f.z,f.wind>0?'⚠  Guard or dodge':(f.stun>w.time?'Staggered':f.kind||'Wisp')+'  '+f.hp+'/'+f.max)
+ for(let f of w.foes)if(!f.dead&&dist(f,p)<9)tag(f.x,f.max>3?3.4:2.4,f.z,f.wind>0?'⚠  Guard or dodge':(f.stun>w.time?'Staggered':f.kind||'Wisp')+'  '+f.hp+'/'+f.max+' · '+(f.poise??3)+' poise')
 }
 function frame(now){
  let dt=Math.min(.065,(now-last)/1000);last=now;time+=dt
@@ -331,18 +369,27 @@ function frame(now){
  if(b.vital<av.vital){burst(b.x,b.z,0xffbe73,15);sound('impact');shake=.1}
  av.vital=b.vital
  }
- mobs.forEach((g,i)=>{let f=w.foes[i];g.visible=!f.dead;g.position.set(f.x,groundY(f.x,f.z)+(i===6?1.72:1.05)+.14*Math.sin(time*4+i),f.z);g.rotation.y=f.yaw;g.rotation.z=f.flash?Math.sin(f.flash*26)*.42:0
+ while(mobs.length<w.foes.length){
+ mobs.push(wisp(scene,false,0));const ring=warnings[0].clone();ring.material=ring.material.clone();scene.add(ring);warnings.push(ring)
+ }
+ mobs.forEach((g,i)=>{let f=w.foes[i]
+ if(!f){g.visible=warnings[i].visible=false;if(g.orb)g.orb.visible=false;return}
+ if(!g.orb){g.orb=new T.Mesh(new T.IcosahedronGeometry(.28),new T.MeshBasicMaterial({color:0xff6b19}));scene.add(g.orb)}
+ g.orb.visible=!!f.orb&&!f.dead
+ if(f.orb)g.orb.position.set(f.orb.x,groundY(f.orb.x,f.orb.z)+.85,f.orb.z)
+ g.scale.setScalar(f.enraged?1.95:f.max>3?1.7:1)
+ g.visible=!f.dead;g.position.set(f.x,groundY(f.x,f.z)+(i===6?1.72:1.05)+.14*Math.sin(time*4+i),f.z);g.rotation.y=f.yaw;g.rotation.z=f.flash?Math.sin(f.flash*26)*.42:0
  let circle=warnings[i];circle.visible=!f.dead&&f.wind>0
  if(circle.visible){circle.position.set(f.x,groundY(f.x,f.z)+.095,f.z);circle.scale.setScalar(f.radius);circle.material.color.setHex(f.wind<.36?0xffda64:0xf44325);g.position.y+=.32}
  if(f.flash&&!g.was){burst(f.x,f.z,0xff8863,16);if(playing&&w.players[id]&&dist(w.players[id],f)<6){
  let marker=document.createElement('b'),pt=new T.Vector3(f.x,groundY(f.x,f.z)+2,f.z).project(cam)
- marker.className='damage';marker.textContent=f.damage===0?'GUARD':'−'+(f.damage||1);marker.style.left=(1+pt.x)*50+'%';marker.style.top=(1-pt.y)*50+'%';$('labels').appendChild(marker);setTimeout(()=>marker.remove(),690)
+ marker.className='damage';marker.textContent=f.damage===0?'GUARD':(f.crit?'CRIT ':'')+'−'+(f.damage||1);marker.style.left=(1+pt.x)*50+'%';marker.style.top=(1-pt.y)*50+'%';$('labels').appendChild(marker);setTimeout(()=>marker.remove(),690)
  shake=.12;sound('impact')}}g.was=f.flash})
  for(let a of sparks){a.m.position.addScaledVector(a.v,dt);a.v.y-=9*dt;a.life-=dt;a.m.scale.setScalar(Math.max(0,a.life*2));if(a.life<=0){scene.remove(a.m);a.m.material.dispose()}}
  sparks=sparks.filter(a=>a.life>0)
  if(!playing){
  preview.root.position.set(0,0,9);preview.root.rotation.y=-.38+Math.sin(time*.64)*.11;preview.run({},dt)
- cam.position.set(.3,1.32,12.83);cam.lookAt(-cam.aspect*.68,1.05,9)
+ cam.position.set(.3+Math.sin(time*.18)*.47,1.32+Math.sin(time*.24)*.08,12.83);cam.lookAt(-cam.aspect*.68,1.05,9)
  }else{
  let p=w.players[id]
  if(p){
@@ -356,6 +403,10 @@ function frame(now){
  for(let l=.45;l<zoom;l+=.15)if(Math.max(Math.abs(pos.x+dx*l),Math.abs(pos.z+dz*l))<34.9&&!clear(pos.x+dx*l,pos.z+dz*l,.05)){d=Math.max(.5,l-.22);break}
  shake=Math.max(0,shake-dt)
  cam.position.set(pos.x+dx*d+Math.random()*shake,pos.y+1.22+Math.sin(pitch)*d,pos.z+dz*d);cam.lookAt(pos.x,pos.y+1.21,pos.z);cam.updateMatrixWorld()
+ if(p.watch&&w.war){
+ cam.position.set(196-Math.sin(yaw)*zoom*1.7,5+pitch*10,Math.cos(yaw)*zoom*1.7)
+ cam.lookAt(196,0,0);cam.updateMatrixWorld()
+ }
  if((ui-=dt)<=0){hud(p);ui=.075}
  status(w,p)
  }

@@ -1,3 +1,4 @@
+import {siege,petitions,inArena,siegeHit} from './siege.mjs'
 import {dist} from './map.mjs'
 import {deed,say,report,sees} from './hearth.mjs'
 import {maxHP} from './bonds.mjs'
@@ -8,6 +9,8 @@ function travel(p,abyss){
  Object.assign(p,{x:abyss?116:0,z:abyss?12:-21,zone:abyss?'abyss':'alderfall',vx:0,vz:0,vy:0,inv:4,y:0})
 }
 export function frontier(w,p,id,a){
+ petitions(w,p,id,a)
+ if(inArena(p))return
  p.zone??='alderfall'
  if(p.deeds<=-5000&&p.zone!=='abyss'){
  travel(p,true);w.news=id+' was exiled to the Rift';w.newsUntil=w.time+7
@@ -36,7 +39,7 @@ export function frontier(w,p,id,a){
  const shop=w.shops.find(s=>dist(p,s)<2.5&&s.stock)
  if(!shop)return say(w,p,'Move closer to a stocked stall')
  shop.stock--;p.theft=w.time+20;p.runes++
- const seen=w.bots.some(b=>!(b.down>w.time)&&dist(b,p)<6&&sees(b,p)&&Math.cos(Math.atan2(p.x-b.x,p.z-b.z)-b.yaw)>0)
+ const seen=!w.strike&&w.bots.some(b=>!(b.down>w.time)&&dist(b,p)<(p.sneaking?3:w.patrol>w.time?9:6)&&sees(b,p)&&Math.cos(Math.atan2(p.x-b.x,p.z-b.z)-b.yaw)>0)
  deed(w,p,seen?-350:-50,'Theft from '+shop.owner)
  if(seen)report(w,p,id)
  say(w,p,seen?'Caught stealing • Watch alerted':'Stolen rune • Unseen')
@@ -53,10 +56,14 @@ export function wildHit(w,p,id){
  for(const [key,q] of Object.entries(w.players)){
  if(q===p||q.duel||q.inv>0||!danger(q)||dist(p,q)>3||!sees(p,q)||Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.yaw)<0)continue
  if(q.act==='parry'&&q.left>.24){q.riposte=w.time+2;return}
+ if(inArena(p))return siegeHit(w,p,q)
  q.hp-=p.combo===2?3:2;q.inv=.5
  if(q.hp>0)return
  for(const k of ['ore','runes']){const n=Math.floor(.4*q[k]);q[k]-=n;p[k]+=n}
  q.hp=maxHP(q);if(q.zone==='abyss')travel(q,true);else Object.assign(q,{x:0,z:16,inv:4})
+ if(p.mark===key&&q.deeds<=-1000&&!(q.pardon>w.time)&&w.cash.Elders>=26){
+ w.cash.Elders-=2;p.coins+=2;q.pardon=w.time+216;p.mark=''
+ }
  deed(w,p,q.deeds<=-1000?500:q.level<p.level?-800:-400,'Felled '+key)
  say(w,q,'Defeated by '+id+' • Lost 40% of materials')
  return
@@ -65,27 +72,5 @@ export function wildHit(w,p,id){
 export function council(w,dt){
  w.morale??=80;w.tax??=0
  w.morale=Math.min(100,Math.max(0,w.morale+dt*(w.tax>12?-.6:.04)))
- w.cycle??=2592000;w.nextWar??=w.time+w.cycle
- if(w.time>=w.nextWar&&!w.war){
- const eligible=Object.entries(w.players).sort((a,b)=>b[1].deeds-a[1].deeds)
- const light=eligible[0],dark=eligible.at(-1)
- w.nextWar=w.time+w.cycle
- if(light?.[1].deeds>=5000&&dark?.[1].deeds<=-5000){
- w.war={light:light[0],dark:dark[0],until:w.time+90,score:[0,0],round:0}
- w.news='The siege begins • Hold the Rift centre';w.newsUntil=w.time+8
- }
- }
- const war=w.war
- if(!war)return
- war.round=Math.min(2,Math.floor((90+ w.time-war.until)/30))
- for(const [i,id] of [war.light,war.dark].entries()){
- const p=w.players[id]
- if(p&&dist(p,{x:116,z:0})<5-war.round)war.score[i]+=dt*(war.round+1)
- }
- if(w.time>=war.until){
- const [l,d]=war.score
- w.era=l===d?'Truce':l>d?'Golden':'Eclipse'
- w.chronicle=[{era:w.era,light:war.light,dark:war.dark},...(w.chronicle||[])].slice(0,12)
- w.news=w.era+' era • The siege ends';w.newsUntil=w.time+9;w.war=null
- }
+ siege(w,dt)
 }

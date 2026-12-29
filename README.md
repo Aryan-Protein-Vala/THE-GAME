@@ -1,6 +1,6 @@
 # The Living Realm — Riftbound
 
-**[Play with friends and see the phase checklist](PLAYTEST.md)** · Launch **Share Alderfall.command** for a temporary HTTPS room.
+**[Play with friends and read the expansion guide](PLAYTEST.md)** · Launch **Share Alderfall.command** for a temporary HTTPS room.
 
 A small desktop fantasy sandbox about a village that grows while you make friends, enemies and a living. Fifteen named residents share a world of 90 crowns. Merchants buy supplies, miners compete with you for the same deposits, and villagers can fund construction without you.
 
@@ -11,6 +11,12 @@ A small desktop fantasy sandbox about a village that grows while you make friend
 Open **LivingRealm.html** in a desktop browser with WebGL 2, a keyboard and a mouse. No account or internet connection is needed for solo play. The first load can take a few seconds. Saves live in the browser for that URL. The downloaded file and localhost have separate saves.
 
 On the development Mac, double-click **Play Alderfall.command**. On another computer, install Node.js (tested with Node 25), run `npm ci` and `npm start`, then open http://127.0.0.1:4173/. Choose **Join shared village** in two windows to try co-op.
+
+## The Crown Arena
+
+Press **N** for opt-in nearby voice in shared play. **M** opens the workshop, exchange and shop charters. **P** opens the council, exchange rates, siege entry and world epics. **K** toggles sneaking. **O** requests pointer lock.
+
+The friends room checks for volunteers every ten minutes. Each faction needs a leader with at least 5,000 matching deeds. Losing entrants above level 10 reset to 10 and losing entrants sacrifice the blade equipped at entry. Read the [playtest guide](PLAYTEST.md) before enlisting.
 
 ## Emberworks
 

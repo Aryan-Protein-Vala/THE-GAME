@@ -1,3 +1,4 @@
+import {rememberKill} from './items.mjs'
 import {dist,sites,clear} from './map.mjs'
 import {maxHP} from './bonds.mjs'
 export const stats=['STR','STA','AGI','INT','DEX','MAG']
@@ -24,7 +25,7 @@ export function grow(w,p,a,dt){
  }
  const unlocks={Composure:p.guards>=5,Indomitable:p.lastStand,Insight:p.seen.length>=5,Dignity:p.works>=2||Object.values(p.bonds||{}).filter(b=>b.trust>=5).length>=3,Persistence:p.mined>=10||p.falls>=3}
  for(const [key,on] of Object.entries(unlocks))if(on&&!p.hidden[key]){p.hidden[key]=true;notify('✦ Awakened • '+key)}
- const cap=60+power(p,'INT')*3
+ const cap=(p.accessory?.dur?90:60)+power(p,'INT')*3
  p.mana=Math.min(cap,(p.mana??cap)+dt*(3+power(p,'MAG')*.3))
  const nearby=r=>w.foes.filter(f=>!f.dead&&dist(p,f)<=r).sort((a,b)=>dist(p,a)-dist(p,b))
  const hit=(f,n)=>{if(f&&!f.dead)damage(w,p,f,n+Math.floor(power(p,'MAG')/5))}
@@ -40,7 +41,7 @@ export function grow(w,p,a,dt){
  const i=+a[5]-1,cost=[12,24,18][i]
  if(p.left>0||p.cool>w.time||p.mana<cost)return notify('Recover before casting')
  const f=nearby(8)[0]
- p.mana-=cost;p.cool=w.time+2/(1+power(p,'INT')*.015);notify(skills[p.k][i])
+ if(p.accessory?.dur)p.accessory.dur--;p.mana-=cost;p.cool=w.time+2/(1+power(p,'INT')*.015);notify(skills[p.k][i])
  if(f)p.yaw=Math.atan2(f.x-p.x,f.z-p.z)
  const dx=Math.sin(p.yaw),dz=Math.cos(p.yaw)
  p.px=p.x;p.pz=p.z;p.pulse=w.time+.8
@@ -65,12 +66,19 @@ export function grow(w,p,a,dt){
 export function damage(w,p,f,n){
  f.hp-=n;f.damage=n;f.flash=.24
  if(f.hp>0){
- if(f.max>3&&f.hp<=f.max/2&&!f.enraged){f.enraged=true;f.cd=0;w.news='The bell cracks • Double slam';w.newsUntil=w.time+4}
+ if(f.max>3&&f.hp<=f.max/2&&!f.enraged){f.enraged=true;f.cd=0
+ for(const j of [-1,1])w.foes[j===-1?7:8]={x:j*3,z:-28,ox:j*3,oz:-28,hp:3,max:3,dead:0,cd:1,yaw:0,kind:'Cinder',summon:true}
+ w.news='The bell cracks • Double slam';w.newsUntil=w.time+4}
  return
  }
- f.wind=0;f.dead=f.max>3?65:25;p.kills++;xp(p,f.max>3?100:25)
+ f.wind=0;f.dead=f.max>3?65:25;p.kills++;w.hunts=(w.hunts||0)+1;xp(p,f.max>3?100:25)
  if(p.hp<maxHP(p)/4)p.lastStand=true
  if(p.blade?.tier>=4&&p.blade.dur)p.blade.echo=(p.blade.echo||0)+1
  if(f.max>3)p.cores=(p.cores||0)+1
- p.runes+=f.max>3?3:1;p.msg=f.max>3?'Guardian fallen • +3 runes':'Hunt complete • +1 rune';p.until=w.time+3
+ if(f.kind==='Sentinel')p.shards=(p.shards||0)+1
+ if(f.max>3){
+ for(const b of w.foes)if(b.summon)b.dead=1
+ if(w.invasion){w.invasion=false;w.news='The brood is broken';w.newsUntil=w.time+6}
+ }
+ p.runes+=f.max>3?3:1;p.msg=f.max>3?'Guardian fallen • +3 runes':'Hunt complete • +1 rune';p.until=w.time+3;rememberKill(w,p,f)
 }
