@@ -1,4 +1,4 @@
-# The Living Realm — Age of Oaths
+# The Living Realm — Emberworks
 
 A small desktop fantasy sandbox about a village that grows while you make friends, enemies and a living. Fifteen named residents share a world of 90 crowns. Merchants buy supplies, miners compete with you for the same deposits, and villagers can fund construction without you.
 
@@ -9,6 +9,21 @@ A small desktop fantasy sandbox about a village that grows while you make friend
 Open **LivingRealm.html** in a desktop browser with WebGL 2, a keyboard and a mouse. No account or internet connection is needed for solo play. The first load can take a few seconds. Saves live in the browser for that URL. The downloaded file and localhost have separate saves.
 
 On the development Mac, double-click **Play Alderfall.command**. On another computer, install Node.js (tested with Node 25), run `npm ci` and `npm start`, then open http://127.0.0.1:4173/. Choose **Join shared village** in two windows to try co-op.
+
+## Emberworks
+
+Read the [two-review decision log](REVIEW.md) for the scope, open risks and next playtest.
+
+![Timed smithing at Bram’s forge](previews/forge.png)
+
+1. Mine two ore and a rune. A Dwarf can get enough from one vein. Use M to track the forge east of the square.
+2. At Bram, B starts smithing. Press B in the gold zone once for each of the four steps. Timing, kin and practice affect quality. A guardian core is required for Mythic gear. Escape cancels the attempt. E still helps with village orders.
+3. M shows the equipped blade and reserve. Repair at Bram for one ore. Each repair costs five points of maximum integrity. The blade retires when maximum integrity reaches zero.
+4. Track the striped Blade Exchange stall from M. List the equipped blade, then collect proceeds or withdraw unsold stock at the stall. The watch periodically buys serviceable weapons if the tool stall is open and funds allow.
+5. V challenges a nearby player or accepts an incoming challenge. Use Space to spar and V again to end it. Duel health is separate. Watch the green stamina bar when attacking, sprinting, rolling or guarding.
+6. Harming villagers costs deeds. Witnesses can alert Finn. Pay restitution near the elder using M. This does not erase a personal grudge.
+
+On touch devices, use landscape orientation, move with the left stick and drag on the scene to look around. Tap Forge in place of B. Tested with Chromium touch emulation. Hardware performance is unmeasured.
 
 ## First trip
 
@@ -45,11 +60,15 @@ Build trust through a handshake and gifts. Trusted builders ask you to fund a pr
 
 This server is for trusted playtests. It defaults to loopback, accepts up to eight connections, and has no public account system, moderation or transport encryption. For private Wi-Fi testing only, use `HOST=0.0.0.0 PORT=4174 node server.mjs` and connect through the host's LAN address. Do not expose the server to the public internet.
 
-World snapshots are saved every 15 seconds and on normal shutdown to .alderfall-PORT.json. The returning browser's local profile key restores relationships, quests, achievements and learned perks. Shared backpacks and positions reset on disconnect and coins return to the treasury. A second simultaneous connection with the same profile gets a guest identity. Clearing browser storage loses access to the original profile. Keep snapshots and profile keys private.
+Shared progress uses the Node SQLite module. On first startup the server imports the previous .alderfall-PORT.json if available and retains the source. New checkpoints go to .alderfall-PORT.sqlite every five seconds, on disconnect and on graceful shutdown. Use one process per save. Stop the server before copying the database for backup.
+
+The same browser profile at the same URL restores the character, kin, inventory, coins and relationships. A second connection with that key is temporary. Browser storage is the only key to a character. Losing it can strand coins. Do not share browser credentials or local save files. This is a private alpha without recoverable accounts. The standalone HTML and server solo mode use browser storage separately.
 
 ## Development
 
-- `npm run build` bundles the offline and server pages. Restart the server after rebuilding.
+Run npm run playtest against the local server for the smithing, shared, standalone and touch checks.
+
+- `npm run build` creates LivingRealm.html for offline play and index.html with web/ assets for HTTP use. Restart the server after rebuilding.
 - `npm test` runs progression, economy, idle-world, relationship, combat, shop, ending and reconnect tests. The restart test uses a temporary world and port 4297.
 - With the server running, `node coop.mjs` checks two clients and `npm run journey` exercises a social encounter in Chromium. Set CHROMIUM to your local executable path for the browser test.
 - `python3 pack.py` repacks the four character GLBs before bundling. The older prototypes are in v1 and v2. The last pre-social build is commit 7b213cd.

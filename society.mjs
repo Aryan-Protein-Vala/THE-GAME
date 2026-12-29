@@ -53,6 +53,10 @@ export function live(w,dt,record){
  }
  const c=w.cash
  for(let [i,b] of w.bots.entries()){
+ if(Object.values(w.players).some(p=>p.report===b.name)&&!(b.down>w.time)){
+ if(b.task!=='Reporting crime')go(b,'Reporting crime',[21,14])
+ walk(b,dt,i);continue
+ }
  if(b.interrupt){if(!b.angry)b.moving=0;continue}
  openShop(w,b)
  b.wait-=dt;b.moving=0;b.left-=dt;if(b.left<=0)b.act=''

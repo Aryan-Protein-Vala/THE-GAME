@@ -25,6 +25,7 @@ tick(15,'hurt:13')
 assert.equal(watch.vital,4);assert.equal(relation(bond(p,watch)),'Enemy');assert.ok(bond(p,witness).trust<0)
 tick(50);assert.ok(p.hp<6)
 tick(15,'hurt:13');assert.ok(watch.down>w.time)
+assert.ok(p.deeds<0&&p.wanted>w.time);p.inv=5;p.x=watch.x;p.z=watch.z+1
 tick(20,'aid:13');assert.equal(watch.vital,8)
 tick(20,'reconcile:13');assert.equal(bond(p,watch).quest,'mercy')
 tick(20,'reconcile:13');assert.equal(bond(p,watch).attacks,0)

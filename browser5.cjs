@@ -1,0 +1,32 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||process.env.HOME+'/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',args:['--enable-unsafe-swiftshader']})
+ try{
+ let p=await browser.newPage({viewport:{width:1200,height:760}})
+ p.setDefaultTimeout(20000)
+ let errors=[];p.on('pageerror',e=>errors.push(e.message))
+ const {realm,join}=await import('./realm.mjs')
+ let w=realm();join(w,'You',3);Object.assign(w.players.You,{ore:3,runes:2,x:9,z:0})
+ await p.addInitScript(save=>localStorage.setItem('alderfall-age2',save),JSON.stringify(w))
+ let url='http://127.0.0.1:'+(process.env.PORT||4173)
+ await p.goto(url);await p.click('#enter');await p.keyboard.press('b');await p.waitForSelector('#smith:visible')
+ await p.screenshot({path:'previews/forge.png'})
+ for(let i=0;i<4;i++){
+ await p.waitForFunction(()=>Math.abs(parseFloat(document.querySelector('#needle').style.left)-parseFloat(document.querySelector('#band').style.left))<12)
+ await p.keyboard.press('b')
+ await p.waitForFunction(i=>document.querySelector('#smith').hidden||document.querySelector('#phase').textContent.startsWith(String(i+2)),i)
+ }
+ await p.waitForSelector('#gear:not(:empty)')
+ await p.reload();await p.click('#multi');await p.waitForSelector('#hud:visible')
+ await p.keyboard.down('w');await p.waitForTimeout(1000);await p.keyboard.up('w')
+ await p.keyboard.press('m');await p.waitForSelector('[data-work="list"]')
+ await p.goto(require('url').pathToFileURL(process.cwd()+'/LivingRealm.html').href)
+ await p.click('#enter');await p.waitForSelector('#hud:visible')
+ const phone=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1})
+ phone.on('pageerror',e=>errors.push(e.message))
+ await phone.goto(url);await phone.tap('#enter');await phone.waitForSelector('#stick:visible')
+ await phone.screenshot({path:'previews/touch.png'})
+ await phone.tap('#pad [data-cmd="meet"]');await phone.waitForSelector('#social:visible')
+ assert.deepEqual(errors,[]);console.log('Web, four forge inputs, shared client and standalone passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

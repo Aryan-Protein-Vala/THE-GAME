@@ -4,11 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node check.mjs && node idle.mjs && node social-check.mjs && node reconnect.mjs",
+    "test": "node check.mjs && node idle.mjs && node social-check.mjs && node reconnect.mjs && node hearth-test.mjs",
     "build": "node build.cjs",
     "browser": "node test.cjs",
     "start": "node server.mjs",
-    "journey": "node journey.cjs"
+    "journey": "node journey.cjs",
+    "playtest": "node browser5.cjs"
   },
   "keywords": [],
   "author": "",

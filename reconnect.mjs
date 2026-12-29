@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import WebSocket from 'ws'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdtempSync} from 'node:fs'
+import {realm} from './realm.mjs'
+import {writeFileSync,mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 const port=Number(process.env.TEST_PORT||4297)
@@ -25,8 +26,12 @@ async function enter(profile){
 }
 async function stop(){server.kill('SIGTERM');await once(server,'exit')}
 try{
+ const legacy=realm()
+ legacy.cash.Elders-=9
+ legacy.profiles=[['returning',{coins:9,k:3,ore:7,runes:2,blade:{serial:44,maker:'Before'},x:0,z:16}]]
+ writeFileSync(join(folder,'.alderfall-'+port+'.json'),JSON.stringify(legacy))
  await boot()
- const a=await enter(),b=await enter()
+ const a=await enter('returning'),b=await enter()
  a.socket.send(JSON.stringify({action:'hand:14'}))
  await sleep(500)
  assert.equal(a.world.players[a.id].bonds.Lark.trust,1)
@@ -37,6 +42,9 @@ try{
  await boot()
  const c=await enter(a.profile)
  assert.equal(c.profile,a.profile);assert.equal(c.world.players[c.id].bonds.Lark.trust,1)
+ const hero=c.world.players[c.id]
+ assert.equal(hero.coins,9);assert.equal(hero.ore,7);assert.equal(hero.blade.serial,44);assert.equal(hero.k,3)
+ const guest=await enter(a.profile);assert.equal(guest.world.players[guest.id].coins,0);guest.socket.close()
  c.socket.close()
  console.log('Two profiles isolated. Lark remembered the returning player after server restart.')
 }finally{if(server?.exitCode===null)await stop()}

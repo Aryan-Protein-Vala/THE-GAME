@@ -1,3 +1,4 @@
+import {deed,duelHit,updateHero} from './hearth.mjs'
 import {ring,call,action,people,closest,bond,wound,life,init,maxHP} from './bonds.mjs'
 import {live,fund} from './society.mjs'
 import {sites,mines,clear,dist} from './map.mjs'
@@ -46,7 +47,7 @@ function use(w,p,id,q){
  else s(w.phase===1?'The courier is on the way.':'Help during forging to improve your blade.');break
  case 'Elder':
  if(p.coins<6)return s('Invest six crowns to grow the village')
- p.coins-=6;p.works++;fund(w,id,record);s(['Market raised','Tool stall opened','The beacon burns'][w.stage-1]||'Patrol funded');break
+ p.coins-=6;p.works++;deed(w,p,p.works<=6?200:25,'Public works');fund(w,id,record);s(['Market raised','Tool stall opened','The beacon burns'][w.stage-1]||'Patrol funded');break
  case 'Sunwell':
  p.hp=maxHP(p)
  if(p.craft===1){p.craft=2;p.hp=maxHP(p);s('Wellsteel • Maximum health increased to 8');record(w,id+' discovered wellsteel.');break}
@@ -62,7 +63,7 @@ function use(w,p,id,q){
 }
 function act(p,name,dur){p.act=name;p.left=dur;p.hit=false;p.duration=dur}
 function playerStep(w,p,id,u,dt){
- p.inv-=dt;p.left-=dt
+ p.inv-=dt;p.left-=dt;updateHero(w,p,id,u,dt)
  if(u.action==='call')call(w,p,id)
  if(p.left<=0&&p.socialQueue){u.action=u.action||p.socialQueue;p.socialQueue=''}
  if(u.action?.includes(':')){
@@ -105,14 +106,17 @@ function playerStep(w,p,id,u,dt){
  if(p.left<=0){p.act='';p.moving=0
  let a=u.x||0,b=u.z||0,len=Math.hypot(a,b)
  if(len){p.yaw=Math.atan2(a,b);p.moving=u.run?2:1}
+ let cost=({parry:8,roll:17,strike:10})[u.action]||0
+ if(p.stamina<cost){tell(w,p,'Catch your breath');return}
+ p.stamina-=cost
  if(u.action==='parry'){
  let f=w.foes.filter(f=>!f.dead&&dist(p,f)<4).sort((a,b)=>dist(a,p)-dist(b,p))[0]
- if(f)p.yaw=near(p,f)
+ if(w.players[p.duel])p.yaw=near(p,w.players[p.duel]);else if(f)p.yaw=near(p,f)
  act(p,'parry',.64)
  }else if(u.action==='strike'){
  p.combo=w.time-p.last<1.2?(p.combo+1)%3:0;p.last=w.time
  let f=w.foes.filter(f=>!f.dead&&dist(p,f)<3.6).sort((a,b)=>dist(a,p)-dist(b,p))[0]
- if(f)p.yaw=near(p,f)
+ if(w.players[p.duel])p.yaw=near(p,w.players[p.duel]);else if(f)p.yaw=near(p,f)
  act(p,'attack'+p.combo,[.46,.43,.62][p.combo])
  }else if(u.action==='roll'){act(p,'roll',.64);p.inv=.5}
  else if(u.action==='use'){
@@ -137,22 +141,30 @@ function playerStep(w,p,id,u,dt){
  if(p.victim){
  wound(w,p,id,people(w).find(b=>b.name===p.victim));p.victim=''
  }else if(p.act.startsWith('attack')){
+ duelHit(w,p,id)
+ if(p.blade?.dur)p.blade.dur--
  for(let f of w.foes)if(!f.dead&&dist(p,f)<3.05&&Math.cos(near(p,f)-p.yaw)>.03){
  let damage=((p.k===2?2:1)+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+(p.riposte>w.time?4:0)+(p.talents?.hunter?1:0)+(p.oil>w.time?2:0)
+ if(p.blade?.dur)damage+=1+Math.floor(p.blade.tier/2)
  f.hp-=damage;f.damage=damage;f.flash=.24
  if(p.combo===2||p.riposte>w.time){
  let x=f.x+Math.sin(p.yaw)*1.35,z=f.z+Math.cos(p.yaw)*1.35
  if(clear(x,z)){f.x=x;f.z=z}
  f.wind=0;f.cd=1.1
  }
- if(f.hp<=0){f.wind=0;f.dead=f.max>3?65:25;p.kills++;p.runes+=f.max>3?3:1;tell(w,p,f.max>3?'Guardian fallen • +3 runes':'Wisp defeated • +1 rune')}
+ if(f.hp<=0){f.wind=0;f.dead=f.max>3?65:25;p.kills++;if(f.max>3)p.cores=(p.cores||0)+1;p.runes+=f.max>3?3:1;tell(w,p,f.max>3?'Guardian fallen • +3 runes':'Wisp defeated • +1 rune')}
  }
  p.riposte=0
  }else if(p.act!=='social'&&p.act!=='roll'&&p.act!=='parry'){use(w,p,id,p.q);delete p.q}
  }
 }
 export function step(w,inputs,dt){
- init(w);w.time+=dt;w.stock=w.stock.map(t=>Math.max(0,t-dt))
+ init(w);w.market??=[];w.time+=dt;
+ if(w.stage>=2&&w.time>=(w.orderAt||0)){
+ w.orderAt=w.time+35
+ const listing=w.market.find(s=>s.item&&s.item.dur>=40&&w.cash.Elders>=s.price+24)
+ if(listing){w.cash.Elders-=listing.price;listing.till=listing.price;record(w,'Watch bought '+listing.item.name+' for '+listing.price);listing.item=null}
+ }w.stock=w.stock.map(t=>Math.max(0,t-dt))
  for(let [id,p] of Object.entries(w.players)){let u=inputs[id]||{};playerStep(w,p,id,u,dt);u.action=''}
  life(w,dt);live(w,dt,record)
  let c=w.cash
@@ -174,7 +186,7 @@ export function step(w,inputs,dt){
  for(let p of Object.values(w.players)){
  if(dist(f,p)>f.radius||p.inv>0)continue
  if(p.act==='parry'&&p.left>.24){
- p.riposte=w.time+2;f.cd=2;f.flash=.21;f.damage=0;tell(w,p,'Perfect guard • Strike now for +4 damage');continue
+ p.stamina=Math.min(100,p.stamina+25);p.riposte=w.time+2;f.cd=2;f.flash=.21;f.damage=0;tell(w,p,'Perfect guard • Strike now for +4 damage');continue
  }
  p.hp-=f.max>3?2:1;p.inv=1
  if(p.hp<=0){p.x=0;p.z=16;p.hp=maxHP(p);p.inv=3;tell(w,p,'The watch rescued you • Bag intact')}

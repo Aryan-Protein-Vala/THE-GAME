@@ -1,3 +1,4 @@
+import {deed,report,sees} from './hearth.mjs'
 import {dist,clear,sites} from './map.mjs'
 export const stands=[[-10,4],[10,4],[-10,7],[10,7],[-15,4],[15,4]]
 export const goods=['Wild honey','Thunder oil','Moon tea']
@@ -129,11 +130,19 @@ export function wound(w,p,id,b){
  let r=bond(p,b);r.attacks++;r.quest='';r.trust=Math.min(0,r.trust)
  note(w,r,-5,'You struck me. I know who did it.')
  b.vital=Math.max(0,b.vital-(p.k===2?4:3));b.flinch=w.time+.3;b.angry=id;b.until=w.time+8;b.busy=0
+ let witnesses=[]
  for(let t of people(w)){
- if(t===b||dist(t,b)>7||t.down>w.time)continue
+ if(t===b||dist(t,b)>7||t.down>w.time||!sees(t,b))continue
+ witnesses.push(t)
  let friend=(t.affinity[b.name]||0)>=2
  note(w,bond(p,t),friend?-3:-1,'I saw you hurt '+b.name+'.')
  if(friend&&t.aggressive){t.angry=id;t.until=w.time+5}
+ }
+ deed(w,p,witnesses.length?-350:-100,'Assault on '+b.name)
+ if(witnesses.length){
+ let runner=witnesses.find(t=>w.bots.includes(t)&&!t.aggressive)
+ if(runner&&!witnesses.some(t=>t.aggressive)){p.report=runner.name;p.reportExpires=w.time+30}
+ else report(w,p,id)
  }
  if(!b.vital){b.down=w.time+38;b.angry='';b.wind=0;headline(w,b.name+' fell. A healing rune can revive them.')}
  fire(w,p,b.name+'  •  '+(b.vital?'Enemy   '+b.vital+'/8':'Wounded • R to offer aid'))
@@ -151,7 +160,7 @@ export function life(w,dt){
  if(!b.vital)b.vital=8
  if(b.busy>w.time||b.flinch>w.time){b.interrupt=true;continue}
  let p=w.players[b.angry]
- if(!p||w.time>=b.until||dist(b,p)>10){b.angry='';b.wind=0;continue}
+ if(!p||w.time>=b.until||dist(b,p)>10&&b.name!=='Finn'){b.angry='';b.wind=0;continue}
  b.interrupt=true
  let d=dist(b,p),dir=Math.atan2(p.x-b.x,p.z-b.z)
  b.yaw=dir+(b.aggressive?0:Math.PI)
@@ -165,7 +174,7 @@ export function life(w,dt){
  }
  }
  }else if(b.aggressive&&d<(b.site!=null?3:1.85)){if(!(b.cd>w.time))b.wind=.75}
- else if(d<6&&!b.site&&b.site!==0&&b.job!=='Chronicler'){
+ else if((d<6||b.name==='Finn')&&!b.site&&b.site!==0&&b.job!=='Chronicler'){
  let x=b.x+Math.sin(b.yaw)*dt*3,z=b.z+Math.cos(b.yaw)*dt*3
  if(clear(x,z)){b.x=x;b.z=z;b.moving=2;b.path=[];b.task='Regrouping'}
  }

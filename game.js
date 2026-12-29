@@ -1,3 +1,6 @@
+import {touchControls} from './touch.js'
+import {sheet,status} from './smith-ui.js'
+import {anvil,exchange} from './hearth.mjs'
 import {oathEffects} from './oath.js'
 import {interactions,journal,nearby} from './social-ui.js'
 import {allies,finale,people,goods,relation,maxHP,init} from './bonds.mjs'
@@ -7,7 +10,8 @@ import {sound,activate} from './effects.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
-import models from './models.json'
+import {apply} from './wire.mjs'
+const models=OFFLINE?require('./models.json'):KIN_PATHS
 import {realm,join,step,focus,races,dist,clear,sites,mines} from './realm.mjs'
 import {valley,group,wisp} from './valley.js'
 const $=id=>document.getElementById(id),scene=new T.Scene(),cam=new T.PerspectiveCamera(53,1,.08,260),r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
@@ -38,7 +42,7 @@ function actor(i,npc=false){
  })
  let sword=rigs[0].scene.getObjectByName('1H_Sword')?.clone()
  if(!weapon&&sword&&slot){weapon=sword;slot.add(weapon)}
- if(weapon){weapon.visible=!npc;weapon.castShadow=true}
+ if(weapon){weapon.material=weapon.material.clone();weapon.visible=!npc;weapon.castShadow=true}
  const wag=i===2?wolf(rig):null
  let ward=new T.Mesh(new T.TorusGeometry(.94,.046,6,44),new T.MeshBasicMaterial({color:0x70fafa,transparent:true,opacity:.84}))
  root.add(ward);ward.position.set(0,1,.54)
@@ -59,6 +63,7 @@ function actor(i,npc=false){
  this.current=next
  }
  this.prev=p.left;mix.update(dt)
+ if(weapon?.material?.emissive)weapon.material.emissive.setHex(p.blade?.dur?[0x211200,0x005522,0x0035bd,0x7108c9,0xb75504,0xf0a326][p.blade.tier]:0)
  pick.visible=a==='mine'||a==='hammer';if(weapon)weapon.visible=!npc&&!pick.visible&&a!=='use'
  let v=1-p.left/p.duration
  trail.visible=a.startsWith('attack')&&v>.25&&v<.8
@@ -117,8 +122,8 @@ function start(shared){
  if(!shared&&saved&&saved.players.You.k!==k&&!confirm('Replace your solo save with a new character?'))return
  if(shared){
  online=true;ws=new WebSocket(location.origin.replace(/^http/,'ws'))
- ws.onopen=()=>ws.send(JSON.stringify({k,profile:localStorage.getItem('alder-profile')}))
- ws.onmessage=e=>{let msg=JSON.parse(e.data);if(msg.profile){if(!localStorage.getItem('alder-profile')||!msg.guest)localStorage.setItem('alder-profile',msg.profile)}else if(msg.id)id=msg.id;else{w=msg.world;if(!playing&&w.players[id])begin()}}
+ ws.onopen=()=>ws.send(JSON.stringify({k,deltas:true,profile:localStorage.getItem('alder-profile')}))
+ ws.onmessage=e=>{let msg=JSON.parse(e.data);if(msg.patch){apply(w,msg.patch);return}if(msg.profile){if(!localStorage.getItem('alder-profile')||!msg.guest)localStorage.setItem('alder-profile',msg.profile)}else if(msg.id)id=msg.id;else{w=msg.world;if(!playing&&w.players[id])begin()}}
  ws.onclose=()=>{$('multi').textContent='Village offline • Try again';if(playing){$('modal').hidden=false;$('modal').innerHTML='<h2>Connection lost</h2><button onclick="location.reload()">Return to title</button>'}}
  }else{online=false;if(saved?.players.You.k===k){
  w=saved
@@ -140,6 +145,11 @@ function meet(){
  if(online&&ws.readyState===1)ws.send(JSON.stringify({action:'visit:'+people(w).indexOf(b)}))
  interactions(w,p,b,cmd=>pending=cmd,dismiss)
 }
+function equipment(){
+ keys={};paused=!online
+ sheet(w,w.players[id],a=>{if(a==='forge'||a==='stall')track=a;else pending=a},dismiss)
+}
+$('equipment').onclick=equipment
 function directory(){
  keys={};paused=!online;journal(w,w.players[id],name=>track=name,dismiss)
 }
@@ -154,7 +164,7 @@ window.onpagehide=save;setInterval(save,2000)
 $('enter').onclick=()=>start(false);$('multi').onclick=()=>start(true)
 function modal(win=false){
  keys={};paused=!online;$('modal').hidden=false
- $('modal').innerHTML='<small>Alderfall　 /　 '+(online?'Shared village':'Solo village')+'</small><h2>'+(win?'The beacon burns':'Realm ledger')+'</h2><p>'+ (win?'The market and tool stall are open. Explore the wilds or return to the title.':'Deliver 2 ore and 1 rune to the guild. Invest 6 crowns with the elder. Race rivals to fund six projects. Sell spare ore to Moss or Vale with T. Guard with F when the warning ring turns gold.')+'</p><small>90 crowns　 ·　 '+w.trade+' NPC shipments</small><p>'+Object.entries({...w.cash,Villagers:w.bots.reduce((n,b)=>n+b.purse,0),...Object.fromEntries(Object.entries(w.players).map(([i,p])=>[i,p.coins]))}).map(([a,b])=>a+' '+b).join('　')+'</p><div id=log>'+w.log.slice(0,6).join('<br>')+'</div><button class=gold id=close>Keep exploring</button> <button id=again>'+(online?'Leave village':'New realm')+'</button>'
+ $('modal').innerHTML='<small>Alderfall　 /　 '+(online?'Shared village':'Solo village')+'</small><h2>'+(win?'The beacon burns':'Realm ledger')+'</h2><p>'+ (win?'The market and tool stall are open. Explore the wilds or return to the title.':'Deliver 2 ore and 1 rune to the guild. Invest 6 crowns with the elder. Race rivals to fund six projects. Sell spare ore to Moss or Vale with T. Guard with F when the warning ring turns gold.')+'</p><small>90 crowns　 ·　 '+w.trade+' NPC shipments</small><p>'+Object.entries({...w.cash,Offline:w.reserved||0,Exchange:(w.market||[]).reduce((n,s)=>n+s.till,0),Villagers:w.bots.reduce((n,b)=>n+b.purse,0),...Object.fromEntries(Object.entries(w.players).map(([i,p])=>[i,p.coins]))}).map(([a,b])=>a+' '+b).join('　')+'</p><div id=log>'+w.log.slice(0,6).join('<br>')+'</div><button class=gold id=close>Keep exploring</button> <button id=again>'+(online?'Leave village':'New realm')+'</button>'
  let ranks=[...w.bots,...Object.entries(w.players).map(([name,p])=>({...p,name,job:'Adventurer',task:'Exploring',purse:p.coins}))].sort((a,b)=>(b.works-a.works)||(b.kills-a.kills))
  $('log').insertAdjacentHTML('beforebegin','<small>Village standings · '+w.stage+' funded</small><table><thead><tr><th>Resident</th><th>Activity</th><th>Gold</th><th>Builds</th><th>Kills</th></tr></thead><tbody>'+ranks.map(b=>'<tr><td>'+b.name+'</td><td>'+(b.task||b.job)+'</td><td>'+b.purse+'</td><td>'+b.works+'</td><td>'+b.kills+'</td></tr>').join('')+'</tbody></table><small>Recent events</small>')
  $('close').onclick=()=>{paused=false;$('modal').hidden=true}
@@ -165,10 +175,14 @@ window.onkeydown=e=>{
  if(!playing||e.repeat)return
  if(contact){if(['Escape','KeyR','KeyJ'].includes(e.code))dismiss();return}
  if(e.code==='KeyJ'){if($('modal').hidden)directory();else $('close')?.click();return}
+ if(e.code==='Escape'&&w.players[id]?.forge&&$('modal').hidden){pending='cancel';return}
  if(['Escape','KeyL'].includes(e.code)){if($('modal').hidden)modal();else $('close')?.click();return}
  if(!$('modal').hidden)return
  keys[e.code]=true
  if(e.code==='Space'){e.preventDefault();pending='strike'}
+ if(e.code==='KeyM')equipment()
+ if(e.code==='KeyB')pending='temper'
+ if(e.code==='KeyV')pending='duel'
  if(e.code==='KeyE')pending='use'
  if(e.code==='KeyF')pending='parry'
  if(e.code==='KeyT')pending='trade'
@@ -182,9 +196,18 @@ r.domElement.onpointerdown=e=>{if(playing){drag=true;r.domElement.setPointerCapt
 window.onpointerup=()=>drag=false
 window.onpointermove=e=>{if(drag){yaw+=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,.03,1.12)}}
 window.onwheel=e=>{if($('modal').hidden)zoom=T.MathUtils.clamp(zoom+e.deltaY*.004,3,11)}
+let stickX=0,stickZ=0,stickRun=false
+touchControls($('pad'),(x,z,run)=>{stickX=x;stickZ=z;stickRun=run},cmd=>{
+ if(!playing||contact||!$('modal').hidden)return
+ if(cmd==='interact')pending='use'
+ else if(cmd==='meet')meet()
+ else pending=cmd
+})
 function input(){
  let x=(+!!keys.KeyD)-(+!!keys.KeyA),z=(+!!keys.KeyS)-(+!!keys.KeyW)
- let u={x:x*Math.cos(yaw)-z*Math.sin(yaw),z:x*Math.sin(yaw)+z*Math.cos(yaw),run:keys.ShiftLeft||keys.ShiftRight,action:pending};pending='';return u
+ if(stickX||stickZ){x=stickX;z=stickZ}
+ if(contact||!$('modal').hidden)x=z=0
+ let u={x:x*Math.cos(yaw)-z*Math.sin(yaw),z:x*Math.sin(yaw)+z*Math.cos(yaw),run:stickRun||keys.ShiftLeft||keys.ShiftRight,action:pending};pending='';return u
 }
 function radar(p,target){
  let c=$('map').getContext('2d');c.save();c.clearRect(0,0,300,300);c.fillStyle='#132e32eb';c.fillRect(0,0,300,300);c.translate(150,150);c.rotate(-yaw)
@@ -201,15 +224,17 @@ function radar(p,target){
 function hud(p){
  let {target,here}=focus(w,p)
  let selected=track.startsWith('@')?w.shops.find(s=>s.owner===track.slice(1)):people(w).find(b=>b.name===track)
+ if(track==='forge')selected={...anvil,name:'Bram’s forge'}
+ if(track==='stall')selected={...exchange,name:'Blade exchange'}
  if(selected)target=selected
  else if(!p.covenant&&allies(p).length>=3)target={name:'North bell',x:0,z:-31}
  radar(p,target)
  let contactable=nearby(w,p)
- $('prompt').textContent=contactable?'R　'+contactable.name+'   ·   '+relation(p.bonds?.[contactable.name]):
- $('area').textContent=online?'ALDERFALL  •  '+Object.keys(w.players).length+' ONLINE':'A L D E R F A L L'
+ $('prompt').textContent=contactable?'R　'+contactable.name+'   ·   '+relation(p.bonds?.[contactable.name]):''
+ const zoneLabel=online?'ALDERFALL  •  '+Object.keys(w.players).length+' ONLINE':'A L D E R F A L L'
  $('stats').innerHTML='<small>'+races[p.k]+'　 /　 '+(p.secret===2?'Dawnkeeper':'Lv '+Math.floor((p.works+p.kills)/2))+'</small><br><b>♢ '+p.coins+'</b>　 '+p.ore+' ore　 '+p.runes+' runes'
  let h=hour(w)
- $('area').textContent+='  ·  '+String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0')
+ $('area').textContent=zoneLabel+'  ·  '+String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0')
  $('news').textContent=w.newsUntil>w.time?w.news:p.nextCall>w.time?'Starcall returns in '+Math.ceil(p.nextCall-w.time)+'s':finale(w,p)
  let direction=Math.atan2(target.x-p.x,p.z-target.z)-yaw
  $('task').innerHTML='<small>'+(p.craft===1&&p.secret!==1?'Hidden craft':p.secret===1?'Hidden oath':w.stage>=6?'Patrols funded · '+(w.stage-6):projects[w.stage]+'　'+w.stage+' / 6')+'</small><br><b><span style="display:inline-block;transform:rotate('+direction+'rad)">↑</span> '+(selected?(selected.name||selected.owner+'’s shop'): {Elder:'Fund the village',Guild:'Trade at the guild','Rune ore':'Gather rune ore',Sunwell:'Quench your blade','North bell':w.foes[6].dead?'Ring the bell':'Defeat the guardian'}[target.name])+' · '+Math.round(dist(p,target))+'m</b><br>'+(['Guild needs 2 ore + 1 rune','Courier en route','Forge open • Help the smith','Hero buying a blade','Patrol underway'][w.phase])+(w.phase?'　'+Math.ceil(w.clock)+'s':'')
@@ -225,6 +250,7 @@ function hud(p){
  }
  labels.forEach(l=>l.hidden=true)
  for(let [name,x,z] of sites)if(dist(p,{x,z})<13&&dist(p,{x,z})>=5)tag(x,2.37,z,name)
+ if(dist(p,exchange)<13)tag(6,3,8,'Blade exchange')
  if(target.name==='Rune ore')tag(target.x,2.2,target.z,'◆')
  for(let b of people(w))if(dist(p,b)<5||selected===b)tag(b.x,b.down>w.time?.9:2.52,b.z,b.name+' · '+(b.wind>0?'⚠ Guard':b.down>w.time?'Wounded':b.vital<8?b.vital+'/8':b.task||b.job))
  for(let s of w.shops)if(dist(p,s)<9)tag(s.x,3,s.z,s.owner+' · '+goods[s.type])
@@ -283,6 +309,7 @@ function frame(now){
  shake=Math.max(0,shake-dt)
  cam.position.set(pos.x+dx*d+Math.random()*shake,1.22+Math.sin(pitch)*d,pos.z+dz*d);cam.lookAt(pos.x,1.21,pos.z);cam.updateMatrixWorld()
  if((ui-=dt)<=0){hud(p);ui=.075}
+ status(w,p)
  }
  }
  if(avatars.has(id))avatars.get(id).root.visible=true
@@ -299,6 +326,6 @@ function frame(now){
  }
  r.render(scene,cam);requestAnimationFrame(frame)
 }
-Promise.all(models.map(data=>new GLTFLoader().parseAsync(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,''))).then(all=>{
+Promise.all(models.map(data=>OFFLINE?new GLTFLoader().parseAsync(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,''):new GLTFLoader().loadAsync(data))).then(all=>{
  rigs=all;choose(k);$('enter').disabled=false;$('multi').hidden=location.protocol==='file:';requestAnimationFrame(frame)
 }).catch(e=>{$('trait').textContent='Unable to load characters. '+e.message;console.error(e)})

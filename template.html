@@ -5,7 +5,37 @@
 
 #social{position:absolute;left:5vw;top:50%;transform:translateY(-50%);width:min(415px,45vw);background:linear-gradient(132deg,#10252bfa,#111928f5);padding:clamp(16px,3vw,36px);border:1px solid #d9bc7a88;box-shadow:0 18px 90px #03081677;max-height:93vh;overflow:auto}
 #social h2{font-size:40px;margin:4px 0}blockquote{font:italic 19px/1.42 Georgia;margin:20px 0;color:#fff3db}.redline{height:3px;background:#583943;width:95px}.redline div{height:100%;background:#ed866a}.memory{font-size:13px;color:#bfd0d4;padding:5px 0}.verbs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:19px 0 5px}.verbs button,details button{font-size:14px;padding:9px}.verbs [data-cmd=hurt]{color:#ffa790;border-color:#bf634f}.verbs [data-cmd=buy]{grid-column:1/-1;color:#ffdd9e}#leave{background:none;border:0;color:#d9caa7;padding:7px 0 0;font-size:13px}aside{color:#ffd89b;margin:12px 0;font-size:14px}details{padding:12px 0;border-bottom:1px solid #efd29244}summary{cursor:pointer;font:20px Georgia}summary span{font:13px system-ui;color:#e6c184}#journal{right:3vw;top:calc(4vh + 196px);width:150px;font-size:12px;padding:5px;background:#0b1422bb}#prompt{bottom:20%;position:absolute;left:50%;transform:translateX(-50%);font:17px Georgia;text-shadow:0 1px 4px #000;background:#0b1422ce;padding:7px 15px;white-space:nowrap}#prompt:empty{display:none}#action{bottom:12.5%}#news{max-width:27vw}body:has(#social:not([hidden])) #hud,body:has(#social:not([hidden])) #labels{visibility:hidden}
+#equipment{right:3vw;top:calc(4vh + 235px);width:150px;font-size:12px;padding:5px;background:#0b1422bb}
+#ethics{position:absolute;left:3vw;top:calc(4vh + 61px);width:165px;font-size:12px}
+#scale,#stamina,#rail{position:relative;height:5px;background:#0b1a22;border:1px solid #ffecac88}
+#scale{margin-top:4px;background:linear-gradient(90deg,#d6514a,#384349,#48c0ad)}
+#fame,#needle{position:absolute;top:-4px;height:12px;width:3px;background:#fff;box-shadow:0 0 4px #152934}
+#energy{background:#60d8ba;height:100%}#stamina{margin-top:4px}
+#gear{position:absolute;bottom:7vh;right:3vw;font:14px Georgia}
+#smith{position:absolute;top:32%;left:50%;transform:translateX(-50%);width:min(440px,65vw);background:#101b27f5;padding:24px 30px;border:1px solid #e6b361;text-align:center}
+#rail{height:12px;margin:16px 0}#band{position:absolute;transform:translateX(-50%);width:18%;height:100%;background:#f3b544;box-shadow:0 0 12px #f3b54499}#needle{height:19px}#phase{font:24px Georgia}#progress{font-size:14px}
+#task{top:max(19vh,132px)}#modal button{margin:4px 0}
+
+#journal,#equipment{position:absolute}#pad,#rotate{display:none}
+body:has(#smith:not([hidden])) :is(#toast,#action,#prompt,#task){visibility:hidden}
+#gear{max-width:28vw;text-align:right}
+@media(pointer:coarse){
+body,canvas{touch-action:none}#modal,#social{touch-action:pan-y}
+#pad{position:absolute;display:flex;flex-wrap:wrap;gap:5px;right:14px;bottom:12px;width:204px;pointer-events:auto;touch-action:none}
+#pad button{flex:1 1 28%;background:#101e28cc;padding:9px 0;font-size:12px}
+#stick{position:fixed;left:20px;bottom:18px;width:104px;height:104px;border:1px solid #ffe5a477;background:#10233077;border-radius:50%;touch-action:none}
+#stick span{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:#ffdf9daa}
+#help,#news,#gear{display:none}#map{width:92px}#book,#journal,#equipment{width:92px;padding:4px;right:2vw;font-size:11px}
+#book{top:112px}#journal{top:140px}#equipment{top:168px}#task{top:107px;transform-origin:top left;transform:scale(.74)}
+#stats{font-size:12px}#stats b{font-size:15px}#ethics{top:58px;width:132px}#area{font-size:12px}
+#prompt,#action{font-size:12px;max-width:38vw;white-space:normal;padding:6px 10px}#prompt{bottom:25%}#action{bottom:14%}
+#toast{font-size:15px;max-width:55vw;white-space:normal;padding:5px 14px;text-align:center;top:16%}
+#modal,#social{padding:18px;overflow:auto}#smith{top:26%;max-width:44vw;padding:12px}
+#intro{padding-top:12px;justify-content:safe center}#choices{margin:6px 0}#choices button{padding:6px;font-size:16px}#trait{height:34px;font-size:12px}
+#enter,#multi{padding:9px}h1{font-size:38px}
+}
+@media(pointer:coarse) and (orientation:portrait){#rotate{z-index:8;position:fixed;inset:0;display:grid;place-content:center;padding:32px;text-align:center;font:24px Georgia;color:#ffe9c6;background:#0d202a}}
 </style>
 <body><div id=social hidden></div><div id=labels></div><section id=intro><small>✦　 Alderfall　 /　 Age of oaths</small><h1>The Living<br>Realm</h1><small>Choose your kin</small><div id=choices></div><div id=trait>Preparing the valley…</div><button class=gold id=enter disabled>Loading…</button><button id=multi hidden>Join shared village</button></section>
-<div id=hud hidden><button id=journal>People　 J</button><button id=prompt></button><div id=news></div><div id=stats></div><div id=area></div><div id=task></div><canvas id=map width=300 height=300></canvas><button id=book>Ledger　 L</button><button class=gold id=action></button><div id=toast></div><div id=vitals><div id=hp></div></div><div id=help>WASD　Move　 ·　 Shift　Run　 ·　 Drag　Look　 ·　 Space　Strike　 ·　 F　Guard　 ·　 Q　Dodge　 ·　 E　Use　 ·　 R　Meet　 ·　 X　Attack NPC</div></div><div id=shade></div><div id=modal hidden></div>
+<div id=rotate>Turn your device sideways to enter Alderfall.</div><div id=hud hidden><div id=pad><div id=stick><span></span></div><button data-cmd=parry>Guard</button><button data-cmd=roll>Dodge</button><button data-cmd=strike>Strike</button><button data-cmd=meet>Meet</button><button data-cmd=interact>Use</button><button data-cmd=temper>Forge</button><button data-cmd=trade>Sell</button><button data-cmd=duel>Duel</button><button data-cmd=call>Call</button></div><button id=journal>People　 J</button><button id=prompt></button><div id=news></div><button id=equipment>Blades　 M</button><div id=ethics><span id=deed></span><div id=scale><div id=fame></div></div></div><div id=gear></div><div id=smith hidden><small>Emberworks</small><div id=phase></div><div id=rail><div id=band></div><div id=needle></div></div><span id=progress></span></div><div id=stats></div><div id=area></div><div id=task></div><canvas id=map width=300 height=300></canvas><button id=book>Ledger　 L</button><button class=gold id=action></button><div id=toast></div><div id=vitals><div id=hp></div><div id=stamina><div id=energy></div></div></div><div id=help>WASD　Move　 ·　 Shift　Run　 ·　 Drag　Look　 ·　 Space　Strike　 ·　 F　Guard　 ·　 Q　Dodge　 ·　 E　Use　 ·　 R　Meet　 ·　 X　Attack NPC</div></div><div id=shade></div><div id=modal hidden></div>
 <script>/*bundle*/</script>

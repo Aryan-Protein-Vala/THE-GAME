@@ -114,6 +114,14 @@ export function valley(scene){
  make(land,beam,x,y,z,.63,.04,.04,box,x*.068)
  if(j%2)make(land,j%3?0xba4431:0xf9ba50,x,y-.29,z,.23,.55,.048,cone,Math.PI)
  }
+ // The exchange occupies the bend between the square and the eastern mine.
+ for(let x of [4.6,7.4])make(land,beam,x,1.36,8,.14,2.72,.14)
+ for(let i=-4;i<=4;i++)make(land,i%2?0x713c84:plaster,6+i*.38,2.72,8,.38,.19,2.04).rotation.x=.18
+ make(land,beam,6,.47,8,3,.94,1)
+ for(let j of [-1,1]){
+ make(land,0xc8deed,6,1.62,8,.14,1.5,.13,box,j*.77)
+ make(land,light,6+j*.39,1.24,8,.46,.1,.14,box,j*.77)
+ }
  batch(land)
  const orb=new T.MeshBasicMaterial({color:0xffbb4a})
  const gleam=new T.InstancedMesh(new T.SphereGeometry(.13,6,5),orb,8)
