@@ -1,14 +1,16 @@
 import {siege,petitions,inArena,siegeHit} from './siege.mjs'
-import {dist} from './map.mjs'
+import {guardReward,pvpDamage} from './roles.mjs'
+import {dist,groundY} from './map.mjs'
 import {deed,say,report,sees} from './hearth.mjs'
 import {maxHP} from './bonds.mjs'
 export const alignment=d=>d<=-5000?'Exile':d<=-1000?'Outlaw':d>=5000?'Paragon':d>=1000?'Protector':'Citizen'
 export const danger=p=>p.x>70||p.z<=-23
 export const portal={x:116,z:12}
 function travel(p,abyss){
- Object.assign(p,{x:abyss?116:0,z:abyss?12:-21,zone:abyss?'abyss':'alderfall',vx:0,vz:0,vy:0,inv:4,y:0})
+ Object.assign(p,{x:abyss?116:0,z:abyss?12:-24.5,zone:abyss?'abyss':'alderfall',vx:0,vz:0,vy:0,inv:4,y:abyss?0:groundY(0,-24.5),walkX:0,walkZ:0,shot:null})
 }
 export function frontier(w,p,id,a){
+ if(p.x===0&&p.z===-21)travel(p,false)
  petitions(w,p,id,a)
  if(inArena(p))return
  p.zone??='alderfall'
@@ -26,7 +28,9 @@ export function frontier(w,p,id,a){
  if(p.zone==='abyss'&&a==='use'){
  if(dist(p,{x:116,z:-10})<3){
  if((p.ash||0)<5)return say(w,p,'Gather 5 ash from the violet spires')
- p.ash-=5;deed(w,p,Math.min(5000,Math.max(0,-p.deeds)),'Ash penance');p.runes+=2;return say(w,p,'Penance accepted • 2 runes')
+ if(p.deeds>=0)return say(w,p,'No penance due')
+ const n=Math.min(500,-p.deeds)
+ p.ash-=5;deed(w,p,n,'Ash penance');return say(w,p,'Penance • +'+n+' deeds · '+p.deeds+' now')
  }
  if(dist(p,{x:106,z:0})<3&&p.runes){p.runes--;p.ore+=2;return say(w,p,'Smuggler • Two ore for one rune')}
  if(dist(p,{x:126,z:0})<3&&p.ore>=2&&p.blade){p.ore-=2;p.blade.cursed=true;return say(w,p,'Ash temper • +2 damage in the Rift')}
@@ -51,14 +55,14 @@ export function frontier(w,p,id,a){
  else say(w,p,'A protector may claim an empty throne')
  }
 }
-export function wildHit(w,p,id){
+export function wildHit(w,p,id,shot){
  if(p.duel||!danger(p)||p.inv>1)return
  for(const [key,q] of Object.entries(w.players)){
- if(q===p||q.duel||q.inv>0||!danger(q)||dist(p,q)>3||!sees(p,q)||Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.yaw)<0)continue
- if(q.act==='parry'&&q.left>.24){q.riposte=w.time+2;return}
- if(inArena(p))return siegeHit(w,p,q)
- q.hp-=p.combo===2?3:2;q.inv=.5
- if(q.hp>0)return
+ if(q===p||q.duel||q.inv>0||!danger(q)||dist(shot||p,q)>(shot?.95:3)||!sees(p,q)||(!shot&&Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.yaw)<0)||(inArena(p)&&q.side===p.side))continue
+ if(q.act==='parry'&&q.left>.24){guardReward(w,q);return true}
+ if(inArena(p)){siegeHit(w,p,q,shot?.power??pvpDamage(w,p));return true}
+ q.hp-=shot?.power??pvpDamage(w,p);q.inv=.5
+ if(q.hp>0)return true
  for(const k of ['ore','runes']){const n=Math.floor(.4*q[k]);q[k]-=n;p[k]+=n}
  q.hp=maxHP(q);if(q.zone==='abyss')travel(q,true);else Object.assign(q,{x:0,z:16,inv:4})
  if(p.mark===key&&q.deeds<=-1000&&!(q.pardon>w.time)&&w.cash.Elders>=26){
@@ -66,7 +70,7 @@ export function wildHit(w,p,id){
  }
  deed(w,p,q.deeds<=-1000?500:q.level<p.level?-800:-400,'Felled '+key)
  say(w,q,'Defeated by '+id+' • Lost 40% of materials')
- return
+ return true
  }
 }
 export function council(w,dt){

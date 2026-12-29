@@ -82,9 +82,9 @@ export function siege(w,dt){
  w.news=w.era+' era • '+(w.invasion?'The ancient brood rises':'The siege ends');w.newsUntil=w.time+9;w.war=null
  for(const p of Object.values(w.players))restore(w,p)
 }
-export function siegeHit(w,p,q){
+export function siegeHit(w,p,q,amount){
  if(q.side===p.side||!w.war)return
- q.warHP-=p.combo===2?4:2;q.inv=.45
+ q.warHP-=amount;q.inv=.45
  if(q.warHP<=0){
  w.war.score[p.side]+=5;q.warHP=12;q.x=196;q.z=q.side?-11:11;q.inv=2
  }

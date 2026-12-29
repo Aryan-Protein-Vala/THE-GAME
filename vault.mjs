@@ -12,7 +12,16 @@ export function vault(legacy){
  store(w){assertMoney(w);save.run(JSON.stringify(w))}
  }
 }
+// The treasury advances only the amount backed by sleeping characters.
+// Retire the advance when funds return, retaining a working patrol reserve.
+export function backDeposits(w,profiles){
+ const deposits=Array.from(profiles).reduce((n,p)=>n+(p.coins||0),0)
+ const old=w.advanced||0
+ const change=Math.max(deposits-old,-Math.max(0,w.cash.Elders-30))
+ w.advanced=old+change
+ w.cash.Elders+=change
+}
 export function assertMoney(w){
  const money=[...Object.values(w.cash),...w.bots.map(b=>b.purse),...Object.values(w.players).map(p=>p.coins),...(w.profiles||[]).map(([,p])=>p.coins??0),...(w.market||[]).map(s=>s.till)]
- if(!money.every(v=>Number.isSafeInteger(v)&&v>=0)||money.reduce((a,b)=>a+b,0)!==90)throw Error('Unbalanced village. Previous save retained.')
+ if(!Number.isSafeInteger(w.advanced??0)||(w.advanced??0)<0||!money.every(v=>Number.isSafeInteger(v)&&v>=0)||money.reduce((a,b)=>a+b,0)!==90+(w.advanced??0))throw Error('Unbalanced village. Previous save retained.')
 }

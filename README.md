@@ -2,7 +2,7 @@
 
 **[Play with friends and read the expansion guide](PLAYTEST.md)** · Launch **Share Alderfall.command** for a temporary HTTPS room.
 
-A small desktop fantasy sandbox about a village that grows while you make friends, enemies and a living. Fifteen named residents share a world of 90 crowns. Merchants buy supplies, miners compete with you for the same deposits, and villagers can fund construction without you.
+A small desktop fantasy sandbox about a village that grows while you make friends, enemies and a living. Fifteen named residents share an initial supply of 90 crowns. The treasury tracks advances against offline savings to keep the village trading. Merchants buy supplies, miners compete with you for the same deposits, and villagers can fund construction without you.
 
 ![Meeting Lark in Alderfall](previews/meeting.png)
 
@@ -11,6 +11,19 @@ A small desktop fantasy sandbox about a village that grows while you make friend
 Open **LivingRealm.html** in a desktop browser with WebGL 2, a keyboard and a mouse. No account or internet connection is needed for solo play. The first load can take a few seconds. Saves live in the browser for that URL. The downloaded file and localhost have separate saves.
 
 On the development Mac, double-click **Play Alderfall.command**. On another computer, install Node.js (tested with Node 25), run `npm ci` and `npm start`, then open http://127.0.0.1:4173/. Choose **Join shared village** in two windows to try co-op.
+
+## Choose your kin
+
+[Human](previews/kin-0.jpg) · [Elf](previews/kin-1.jpg) · [Beastman](previews/kin-2.jpg) · [Dwarf](previews/kin-3.jpg)
+
+| Kin | Basic attack | Specialty |
+| --- | --- | --- |
+| Human Vanguard | Sword combo and shield | Guard within 3.5 metres of allies to block creature attacks against them. |
+| Elf Arcanist | Ranged staff bolts | The third consecutive bolt freezes creatures. Use 1–3 for additional spells. |
+| Beastman Ravager | Fast claw strikes | Heavy blows drive staggered enemies farther back. |
+| Dwarf Blacksmith | Broad hammer blows | The third swing hits all around you. At the forge use M to reinforce a blade once for 3 ore and a rune. It retains your mark and gains 25 integrity, even after resale. |
+
+Forged blades empower each kin's native weapon. In duels and open combat weapon quality, echoes and strength (magic for elves) raise damage up to five before the Rift bonus. Ashbound adds two in the Rift.
 
 ## The Crown Arena
 

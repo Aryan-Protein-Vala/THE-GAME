@@ -1,3 +1,4 @@
+import {maxStamina,guardReward,pvpDamage} from './roles.mjs'
 import {items,awaken,storefront,staffed} from './items.mjs'
 import {dist,clear} from './map.mjs'
 export const anvil={x:9,z:-2},exchange={x:6,z:8}
@@ -116,12 +117,13 @@ export function work(w,p,id,cmd){
 function endDuel(w,p,q,text){
  for(let b of [p,q])if(b){b.duel='';delete b.duelHP;say(w,b,text)}
 }
-export function duelHit(w,p,id){
+export function duelHit(w,p,id,shot){
  let q=w.players[p.duel]
- if(!q||q.duel!==id||w.time<p.ready||q.inv>0||dist(p,q)>3.1||!sees(p,q))return
- if(q.act==='parry'&&q.left>.24){q.riposte=w.time+2;q.stamina=Math.min(100,q.stamina+25);return}
- q.duelHP=(q.duelHP??8)-(p.riposte>w.time?4:p.combo===2?3:2);q.inv=.26
+ if(!q||q.duel!==id||w.time<p.ready||q.inv>0||dist(shot||p,q)>(shot?.95:3.1)||!sees(p,q))return
+ if(q.act==='parry'&&q.left>.24){guardReward(w,q);return true}
+ q.duelHP=(q.duelHP??8)-(shot?.power??pvpDamage(w,p));q.inv=.26
  if(q.duelHP<=1)endDuel(w,p,q,id+' won the duel • No loot lost')
+ return true
 }
 export function updateHero(w,p,id,u,dt){
  w.market??=[];p.deeds??=0;p.stamina??=100
@@ -144,5 +146,5 @@ export function updateHero(w,p,id,u,dt){
  if(p.tired)u.run=false
  else p.stamina=Math.max(0,p.stamina-11*dt)
  }
- if(!u.run&&p.left<=0)p.stamina=Math.min(100+(p.stats?.STA||0)*2,p.stamina+29*dt*(p.hidden?.Persistence?1.2:1))
+ if(!u.run&&p.left<=0)p.stamina=Math.min(maxStamina(p),p.stamina+29*dt*(p.hidden?.Persistence?1.2:1))
 }

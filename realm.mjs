@@ -1,3 +1,4 @@
+import {roles,pvpDamage,guardReward,protectedBy} from './roles.mjs'
 import {direct,desk,deskCommand} from './director.mjs'
 import {egoPower,staffed,storefront} from './items.mjs'
 import {grow,xp,power,damage as deal} from './stats.mjs'
@@ -67,7 +68,21 @@ function use(w,p,id,q){
  }
 }
 function act(p,name,dur){p.act=name;p.left=dur;p.hit=false;p.duration=dur}
+function advanceShot(w,p,id,dt){
+ const s=p.shot
+ if(!s)return
+ s.x+=s.dx*dt;s.z+=s.dz*dt
+ if(s.until<=w.time||!clear(s.x,s.z,.05)||dist(s,p)>17){p.shot=null;return}
+ if(duelHit(w,p,id,s)||wildHit(w,p,id,s)){p.shot=null;return}
+ if(p.duel)return
+ const f=w.foes.find(v=>!v.dead&&dist(s,v)<.94)
+ if(!f)return
+ deal(w,p,f,s.damage)
+ if(s.freeze){f.slow=w.time+3;f.stun=w.time+1.2;f.wind=0}
+ p.shot=null
+}
 function playerStep(w,p,id,u,dt){
+ advanceShot(w,p,id,dt)
  if(p.zone==='arena'&&['swap','duel','rift','call'].includes(u.action))u.action=''
  if(p.watch&&w.war&&u.action!=='spectate'){u.action='';u.x=u.z=0}
  if(p.sneaking)u.run=false
@@ -103,7 +118,7 @@ function playerStep(w,p,id,u,dt){
  }
  if(u.action==='hurt'&&p.left<=0){
  let b=people(w).find(b=>b.name===p.target)||closest(w,p,2.9);p.target=''
- if(!b||dist(b,p)>2.95||b.down>w.time)return tell(w,p,'Move within sword reach of a standing villager')
+ if(!b||dist(b,p)>2.95||b.down>w.time)return tell(w,p,'Move within striking reach of a standing villager')
  p.yaw=Math.atan2(b.x-p.x,b.z-p.z);p.victim=b.name;p.combo=0
  act(p,'attack0',.58)
  }
@@ -120,7 +135,7 @@ function playerStep(w,p,id,u,dt){
  if(p.left<=0){p.act='';p.moving=0
  let a=u.x||0,b=u.z||0,len=Math.hypot(a,b)
  if(len){p.yaw=Math.atan2(a,b);p.moving=u.run?2:1}
- let cost=({parry:8,roll:17,strike:10})[u.action]||0
+ let cost=({parry:8,roll:17,strike:[10,0,8,14][p.k]})[u.action]||0
  if(p.stamina<cost){tell(w,p,'Catch your breath');return}
  p.stamina-=cost
  if(u.action==='parry'){
@@ -128,10 +143,11 @@ function playerStep(w,p,id,u,dt){
  if(w.players[p.duel])p.yaw=near(p,w.players[p.duel]);else if(f)p.yaw=near(p,f)
  act(p,'parry',.64)
  }else if(u.action==='strike'){
- p.combo=w.time-p.last<1.2?(p.combo+1)%3:0;p.last=w.time
- let f=w.foes.filter(f=>!f.dead&&dist(p,f)<3.6).sort((a,b)=>dist(a,p)-dist(b,p))[0]
+ if(p.k===1&&p.shot)return tell(w,p,'Let the spell land')
+ p.combo=w.time-p.last<1.4?(p.combo+1)%3:0;p.last=w.time
+ let f=w.foes.filter(f=>!f.dead&&dist(p,f)<(p.k===1?10:3.6)).sort((a,b)=>dist(a,p)-dist(b,p))[0]
  if(w.players[p.duel])p.yaw=near(p,w.players[p.duel]);else if(f)p.yaw=near(p,f)
- act(p,'attack'+p.combo,[.46,.43,.62][p.combo]/(p.fury>w.time?1.35:1))
+ act(p,'attack'+p.combo,roles[p.k].beats[p.combo]/(p.fury>w.time?1.35:1))
  }else if(u.action==='roll'){act(p,'roll',.64);p.inv=.5}
  else if(u.action==='use'){
  let {here}=focus(w,p)
@@ -140,7 +156,7 @@ function playerStep(w,p,id,u,dt){
  }
  }
  if(p.act)p.moving=0
- let speed=p.act==='roll'?6.7:p.act.startsWith('attack')&&!p.hit&&w.foes.some(f=>!f.dead&&dist(p,f)>1.65&&dist(p,f)<4)?(p.k===2?4:2.4):p.moving===2?(p.k===0?8.4:7):p.moving?3.6:0
+ let speed=p.act==='roll'?6.7:p.k!==1&&p.act.startsWith('attack')&&!p.hit&&w.foes.some(f=>!f.dead&&dist(p,f)>1.65&&dist(p,f)<4)?(p.k===2?4:2.4):p.moving===2?(p.k===0?8.4:7):p.moving?3.6:0
  if(p.sneaking)speed*=.48
  speed*=1+Math.min(.4,power(p,"AGI")*.012)
  const ease=p.act?1:Math.min(1,dt*(speed?14:18))
@@ -162,10 +178,19 @@ function playerStep(w,p,id,u,dt){
  if(p.victim){
  wound(w,p,id,people(w).find(b=>b.name===p.victim));p.victim=''
  }else if(p.act.startsWith('attack')){
- duelHit(w,p,id);wildHit(w,p,id)
+ if(p.k===1){
+ const freeze=p.combo===2||p.blade?.rune==='Frost'&&p.blade.dur>0
+ const damage=(2+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+Math.floor(power(p,'MAG')/4)+(p.blade?.dur?1+Math.floor(p.blade.tier/2):0)+(p.riposte>w.time?4:0)
+ p.shot={x:p.x,z:p.z,dx:Math.sin(p.yaw)*19,dz:Math.cos(p.yaw)*19,until:w.time+.63,power:pvpDamage(w,p),damage,freeze}
  if(p.blade?.dur)p.blade.dur--
- for(let f of w.foes)if(!f.dead&&dist(p,f)<3.05&&Math.cos(near(p,f)-p.yaw)>.03){
- let damage=((p.k===2?2:1)+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+(p.riposte>w.time?4:0)+(p.talents?.hunter?1:0)+(p.oil>w.time?2:0)
+ p.riposte=0
+ return
+ }
+ duelHit(w,p,id);wildHit(w,p,id)
+ if(p.k===3&&p.combo===2){p.px=p.x;p.pz=p.z;p.pulse=w.time+.8}
+ if(p.blade?.dur)p.blade.dur--
+ for(let f of w.foes)if(!f.dead&&dist(p,f)<(p.k===3&&p.combo===2?3.8:3.05)&&(p.k===3&&p.combo===2||Math.cos(near(p,f)-p.yaw)>.03)){
+ let damage=((p.k===2||p.k===3?2:1)+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+(p.riposte>w.time?4:0)+(p.talents?.hunter?1:0)+(p.oil>w.time?2:0)
  if(p.blade?.dur)damage+=1+Math.floor(p.blade.tier/2)
  damage+=Math.floor(power(p,'STR')/4)+Math.min(3,Math.floor((p.blade?.echo||0)/5))
  if(p.blade?.cursed&&p.blade.dur&&p.zone==='abyss')damage+=2
@@ -180,10 +205,11 @@ function playerStep(w,p,id,u,dt){
  if(f.crit)damage*=2
  if(f.stun>w.time)damage*=2
  else if(f.kind==='Sentinel')damage=Math.max(1,damage-1)
- f.poise=Math.max(0,(f.poise??(f.max>3?8:3))-(p.combo===2?5:1)-Math.floor(power(p,'STR')/5))
+ f.poise=Math.max(0,(f.poise??(f.max>3?8:3))-(p.combo===2?5:p.k===3?3:1)-Math.floor(power(p,'STR')/5))
  deal(w,p,f,damage)
  if(f.poise===0||p.riposte>w.time){
- f.vx=Math.sin(p.yaw)*8;f.vz=Math.cos(p.yaw)*8
+ const push=p.k===2?16:8
+ f.vx=Math.sin(near(p,f))*push;f.vz=Math.cos(near(p,f))*push
  f.wind=0;f.cd=1.1;f.stun=w.time+2
  }
 
@@ -240,8 +266,9 @@ export function step(w,inputs,dt){
  if(p.act==='parry'&&p.left>.24-Math.min(.14,power(p,'DEX')*.004)-(p.hidden.Composure?.015:0)){
  p.guards=(p.guards||0)+1;f.poise=0;f.stun=w.time+2
  if(p.diplomat>w.time)p.mana+=18
- p.stamina=Math.min(100,p.stamina+25);p.riposte=w.time+2;f.cd=2;f.flash=.21;f.damage=0;tell(w,p,'Perfect guard • Strike now for +4 damage');continue
+ guardReward(w,p);f.cd=2;f.flash=.21;f.damage=0;tell(w,p,'Perfect guard • Strike now for +4 damage');continue
  }
+ if(protectedBy(w,p)){p.inv=.6;tell(w,p,"Shielded by a Vanguard");continue}
  let hurt=f.max>3||f.kind==='Sentinel'?2:1
  if(p.hidden.Indomitable&&p.hp<=maxHP(p)/4)hurt=1
  if(p.armor?.dur){p.armor.dur--;if(p.armor.dur%3===0)hurt--}

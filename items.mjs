@@ -1,7 +1,7 @@
 import {dist} from './map.mjs'
 export const plots=[[-6,8],[10,12],[-10,12],[112,4],[120,4]]
 export const slots={armor:'Iron coat',tool:'Vein pick',accessory:'Moonstone'}
-export const itemCommand=a=>typeof a==='string'&&/^(armor|tool|accessory|charter|clerk|dye|salvage|enchant[012]|inscribe:[a-zA-Z0-9 -]{2,22}:[a-zA-Z0-9 .,!?-]{1,70})$/.test(a)
+export const itemCommand=a=>typeof a==='string'&&/^(armor|tool|accessory|charter|clerk|dye|reinforce|salvage|enchant[012]|inscribe:[a-zA-Z0-9 -]{2,22}:[a-zA-Z0-9 .,!?-]{1,70})$/.test(a)
 export function awaken(p,b){
  if(b.tier<4)return
  p.masterpieces=(p.masterpieces||0)+1
@@ -52,6 +52,14 @@ export function items(w,p,a){
  return tell(worker.name+' takes orders for a day')
  }
  if(dist(p,{x:9,z:-2})>3)return tell('Visit the eastern forge')
+ if(a==='reinforce'){
+ if(p.k!==3)return tell('A blacksmith must wield the forge hammer')
+ if(!b||b.reinforced)return tell('Equip an unreinforced blade')
+ if(p.ore<3||p.runes<1)return tell('Reinforcement costs 3 ore and 1 rune')
+ p.ore-=3;p.runes--;b.max+=25;b.dur=b.max;b.reinforced=p.maker||'Alderfall'
+ p.smith=(p.smith||0)+1
+ return tell('Hammer sealed • +25 integrity, fully repaired')
+ }
  if(a==='salvage'){
  if(!(p.shards>=3))return tell('Three shards make two ore')
  p.shards-=3;p.ore+=2;return tell('Salvage smelted')

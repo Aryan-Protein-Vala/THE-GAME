@@ -7,7 +7,7 @@ process.umask(0o077)
 const origin=process.env.PUBLIC_ORIGIN
 if(!origin&&process.env.HOST&&!['127.0.0.1','::1','localhost'].includes(process.env.HOST))throw Error('Public hosting requires PUBLIC_ORIGIN')
 if(origin&&(!/^https:\/\/[^/]+$/.test(origin)&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)||new URL(origin).origin!==origin))throw Error('Set PUBLIC_ORIGIN to the HTTPS origin without a trailing slash')
-import {vault} from './vault.mjs'
+import {vault,backDeposits} from './vault.mjs'
 import {changes} from './wire.mjs'
 import {randomUUID} from 'node:crypto'
 import http from 'node:http'
@@ -48,9 +48,10 @@ const accounts=new Map(w.profiles||[])
 delete w.profiles
 const sessions=new Map()
 function character(p){
- const {act,left,duration,hit,queue,socialQueue,q,target,victim,duel,duelHP,request,inv,wind,moving,msg,until,forge,...rest}=p
+ const {shot,bolt,act,left,duration,hit,queue,socialQueue,q,target,victim,duel,duelHP,request,inv,wind,moving,msg,until,forge,...rest}=p
  return rest
 }
+backDeposits(w,accounts.values())
 const away=Math.min(600,(Date.now()-(w.savedAt||Date.now()))/1000)
 for(let t=.05;t<=away;t+=.05)step(w,{},.05)
 function persist(){
@@ -107,7 +108,7 @@ sockets.on('connection',(ws,req)=>{
  ws.binary=u.binary===true;ws.deltas=u.deltas===true
  if(!guest){
  sessions.set(id,key);Object.assign(w.players[id],accounts.get(key)||{})
- accounts.delete(key)
+ accounts.delete(key);backDeposits(w,accounts.values())
  w.players[id].maker??=member?.name||'Smith '+count
  persist()
  }
@@ -119,7 +120,7 @@ sockets.on('connection',(ws,req)=>{
  const rate=setInterval(()=>{n=0;voiceFrames=0;if(Date.now()-last>1500)inputs[id]={};if((!w.players[id]&&Date.now()-last>12000)||(auth&&auth.user(req)?.identity!==ws.identity))ws.close(1008)},1000)
  ws.on('close',()=>{clearInterval(rate);const key=sessions.get(id)
  if(key&&w.players[id]){accounts.set(key,character(w.players[id]));delete w.players[id]}else leave(w,id)
- sessions.delete(id);delete inputs[id];persist()})
+ sessions.delete(id);delete inputs[id];backDeposits(w,accounts.values());persist()})
 })
 const times=[]
 setInterval(()=>{
@@ -130,9 +131,9 @@ setInterval(()=>{
  const offline=[...accounts.values()].reduce((n,p)=>n+(p.coins||0),0)
  const privateFields={},publicFields={}
  for(const [id,p] of entries){
- const {x,z,y,yaw,k,hp,coins,kills,works,moving,act,left,duration,hit,combo,duelHP,blade,grounded,sneaking,load,job,bolt,banner,turret,pulse,px,pz,side,zone,warHP,...personal}=p
+ const {x,z,y,yaw,k,hp,coins,kills,works,moving,act,left,duration,hit,combo,duelHP,blade,grounded,sneaking,load,job,shot,bolt,banner,turret,pulse,px,pz,side,zone,warHP,...personal}=p
  privateFields[id]=personal
- publicFields[id]={x,z,y,yaw,k,hp,coins,kills,works,moving,act,left,duration,hit,combo,duelHP,blade,grounded,sneaking,load,job,bolt,banner,turret,pulse,px,pz,side,zone,warHP}
+ publicFields[id]={x,z,y,yaw,k,hp,coins,kills,works,moving,act,left,duration,hit,combo,duelHP,blade,grounded,sneaking,load,job,shot,bolt,banner,turret,pulse,px,pz,side,zone,warHP}
  }
  for(const ws of sockets.clients){
  const me=w.players[ws.playerId]
