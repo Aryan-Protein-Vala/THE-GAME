@@ -1,0 +1,26 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),{randomBytes}=require('node:crypto')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||process.env.HOME+'/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',args:['--enable-unsafe-swiftshader']})
+ try{
+ const p=await browser.newPage({viewport:{width:1200,height:760}});p.setDefaultTimeout(35000)
+ const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+ p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,155))})
+ await p.goto(process.env.TEST_URL)
+ const gate=p.getByRole('button',{name:/Enter site/i})
+ if(await gate.count()){await gate.click();await p.waitForSelector('#multi')}
+ await p.click('#multi')
+ await p.fill('[name=handle]','check'+randomBytes(4).toString('hex'))
+ await p.fill('[name=password]',randomBytes(18).toString('hex'))
+ await p.click('#credentials button')
+ await p.waitForSelector('#modal code')
+ await p.click('#join')
+ await p.waitForSelector('#hud:visible')
+ await p.keyboard.press('p')
+ await p.waitForSelector('.allocation')
+ await p.click('#close')
+ await p.reload();await p.click('#multi');await p.waitForSelector('#signout')
+ await p.click('#signout');await p.waitForSelector('#credentials')
+ assert.deepEqual(errors,[])
+ console.log('Browser registration, recovery prompt, world, sheet, cookie retention and logout passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,0 +1,6 @@
+*
+!package*.json
+!*.mjs
+!index.html
+!web/
+!web/*

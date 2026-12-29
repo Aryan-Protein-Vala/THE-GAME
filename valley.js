@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {houses,sites,mines,clear} from './realm.mjs'
+import {groundY,houses,sites,mines,clear} from './realm.mjs'
 export const group=(p,x=0,y=0,z=0)=>{let g=new T.Group();p.add(g);g.position.set(x,y,z);return g}
 let seed=73
 const R=()=> (seed=seed*16807%2147483647)/2147483647
@@ -29,7 +29,8 @@ export function valley(scene){
  }`}))
  const hemi=new T.HemisphereLight(0xfff8ed,0xb3b7ef,1.48);scene.add(sky,hemi)
  let sun=new T.DirectionalLight(0xffdfa1,2.36);sun.position.set(-26,37,-18);scene.add(sun);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-43,right:43,top:43,bottom:-43,far:125});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.035;sun.shadow.bias=-.00012
- make(land,0x80a754,0,-.63,0,71,1.24,71)
+ const surface=(color,x,y,z,w,d)=>make(land,color,x,y,z,1,1,1,new T.PlaneGeometry(w,d,1,Math.ceil(d*2)).rotateX(-Math.PI/2))
+ surface(0x80a754,0,-.01,0,71,71)
  make(land,0x309ca7,0,-1,0,200,.4,200)
  for(let i=0;i<80;i++){
  let a=i*2.4,d=56+R()*35,h=13+R()*30,x=Math.sin(a)*d,z=Math.cos(a)*d
@@ -41,7 +42,7 @@ export function valley(scene){
  make(g,0x76836a,j,-.66,35.2,1.78,.7+R(),1.24,rock)
  }
  for(let [x,z,w,d] of [[0,0,4,69],[0,0,59,4],[0,15,47,2.6],[-18,6,2.6,20],[19,8,2.6,20],[0,-4,22,6]]){
- make(land,0xc49d69,x,.001+R()*.004,z,w,.017,d)
+ surface(0xc49d69,x,.009+R()*.004,z,w,d)
  for(let i=0;i<w*d*.34;i++)make(land,R()<.5?0xb88f65:0xd9b582,x+(R()-.5)*w,.018,z+(R()-.5)*d,.18+R()*.45,.016,.1+R()*.25,cyl).rotation.y=R()*3
  }
  function tower(x,z,h,r){
@@ -123,6 +124,21 @@ export function valley(scene){
  make(land,light,6+j*.39,1.24,8,.46,.1,.14,box,j*.77)
  }
  batch(land)
+ const pos=land.children[0].geometry.attributes.position
+ for(let i=0;i<pos.count;i++)if(pos.getY(i)>-.65)pos.setY(i,pos.getY(i)+groundY(pos.getX(i),pos.getZ(i)))
+ const abyss=group(scene)
+ make(abyss,0x281e35,116,-.55,0,33,1,33)
+ for(let i=0;i<48;i++){
+ let a=i*Math.PI/24
+ make(abyss,0x452639,116+Math.sin(a)*22,0,Math.cos(a)*22,4,6+9*R(),4,cone)
+ make(abyss,0xba3f26,101+R()*30,-.015,15-R()*30,.07,.03,1+R()*3)
+ }
+ for(let x of [109,123])for(let z of [-7,7])make(abyss,0xbb67ff,x,1,z,.65,1.6,.65,new T.OctahedronGeometry())
+ for(let [x,z,c] of [[116,-10,0xe7c890],[106,0,0x729dd5],[126,0,0xff5a23],[116,12,0x49ffd0]]){
+ make(abyss,0x493449,x,.5,z,1.5,1,1.5,cyl)
+ make(abyss,c,x,2,z,1,1,1,new T.TorusGeometry(.87,.12,7,28))
+ }
+ batch(abyss)
  const orb=new T.MeshBasicMaterial({color:0xffbb4a})
  const gleam=new T.InstancedMesh(new T.SphereGeometry(.13,6,5),orb,8)
  let index=0
@@ -136,7 +152,7 @@ export function valley(scene){
  const lightPool=new T.PointLight(0xff8e31,0,15);scene.add(lightPool);lightPool.position.set(0,4,3)
  
  const veins=mines.map(([x,z])=>{
- let g=group(scene,x,0,z)
+ let g=group(scene,x,groundY(x,z),z)
  make(g,0x41526a,0,.2,0,.91,.55,.75,rock)
  for(let j of [-1,0,1]){let m=make(g,0x1dddea,j*.37,.85,0,.26,j?.95:1.52,.26,new T.OctahedronGeometry(),-j*.48);m.material.emissive.setHex(0x007f9c)}
  return g
@@ -223,9 +239,14 @@ export function valley(scene){
  motes.material.opacity=.24+night*.76;motes.position.set(Math.sin(w.time*.43),Math.cos(w.time*.82)*.37,Math.sin(w.time*.22))
  wind.rotation.z+=dt*.37;veins.forEach((g,i)=>g.visible=w.stock[i]<=0);upgrades.forEach((g,i)=>g.visible=w.stage>i)}
 }
-export function wisp(scene,boss){
+export function wisp(scene,boss,i){
  let g=group(scene);if(boss)g.scale.setScalar(1.7)
- make(g,0x322340,0,0,0,.84,.96,.74,rock)
+ make(g,boss?0x322340:[0x952f12,0x254933,0x4b5564][i%3],0,0,0,.84,.96,.74,rock)
+ if(!boss&&i%3===1){
+ make(g,0x36573a,0,-.18,-.5,.78,.64,1.1,rock)
+ for(let x of [-.35,.35])for(let z of [-.83,0])make(g,0x233c30,x,-.57,z,.19,.75,.19)
+ }
+ if(!boss&&i%3===2)for(let x of [-.83,.83])make(g,0x475361,x,-.14,0,.65,1.48,.86)
  for(let j of [-1,1]){
  make(g,0xbb58ff,j*.56,.73,0,.24,.94,.26,cone,-j*.45)
  make(g,0xff873a,j*.26,.13,.68,.32,.135,.13,box,j*.3).material.emissive.setHex(0xff5900)

@@ -1,3 +1,7 @@
+import {chronicle} from './chronicle.js'
+import {danger,portal} from './frontier.mjs'
+import {groundY} from './map.mjs'
+import {accountMenu} from './login.js'
 import {touchControls} from './touch.js'
 import {sheet,status} from './smith-ui.js'
 import {anvil,exchange} from './hearth.mjs'
@@ -15,13 +19,13 @@ const models=OFFLINE?require('./models.json'):KIN_PATHS
 import {realm,join,step,focus,races,dist,clear,sites,mines} from './realm.mjs'
 import {valley,group,wisp} from './valley.js'
 const $=id=>document.getElementById(id),scene=new T.Scene(),cam=new T.PerspectiveCamera(53,1,.08,260),r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
-document.body.prepend(r.domElement);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
-window.onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,1.35));r.setSize(innerWidth,innerHeight)};onresize()
+document.body.prepend(r.domElement);r.shadowMap.enabled=!matchMedia('(pointer:coarse)').matches;r.shadowMap.type=T.PCFSoftShadowMap
+window.onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1:1.35));r.setSize(innerWidth,innerHeight)};onresize()
 let scenery=valley(scene),oaths=oathEffects(scene)
 const key='alderfall-age2',saved=JSON.parse(localStorage.getItem(key)||'null')
 let k=saved?.players.You.k??2,w=realm(),id='You',playing=false,online=false,ws,keys={},pending='',yaw=0,pitch=.31,zoom=5.6,drag=false,stage=0,paused=false
 let stepTime=0,oldCoins=0,oldHp=6,rigs=[],avatars=new Map(),preview,labels=[],sparks=[],time=0,last=0,ui=0,tick=0,shake=0
-const mobs=w.foes.map(f=>wisp(scene,f.max>3))
+const mobs=w.foes.map((f,i)=>wisp(scene,f.max>3,i))
 const warnings=mobs.map(()=>{
  let m=new T.Mesh(new T.RingGeometry(.91,1,54),new T.MeshBasicMaterial({color:0xff4f31,side:T.DoubleSide,transparent:true,opacity:.85,depthWrite:false}))
  m.rotation.x=-Math.PI/2;scene.add(m);return m
@@ -78,7 +82,7 @@ function actor(i,npc=false){
 const sparkGeo=new T.OctahedronGeometry(.068)
 function burst(x,z,color,count){
  let mat=new T.MeshBasicMaterial({color})
- for(let i=0;i<count;i++){let m=new T.Mesh(sparkGeo,mat);scene.add(m);m.position.set(x,.88,z);sparks.push({m,v:new T.Vector3(Math.random()*5-2.5,Math.random()*4,Math.random()*5-2.5),life:.47})}
+ for(let i=0;i<count;i++){let m=new T.Mesh(sparkGeo,mat);scene.add(m);m.position.set(x,groundY(x,z)+.88,z);sparks.push({m,v:new T.Vector3(Math.random()*5-2.5,Math.random()*4,Math.random()*5-2.5),life:.47})}
 }
 function animate(name,p,dt,npc=false){
  let a=avatars.get(name)
@@ -96,9 +100,20 @@ function animate(name,p,dt,npc=false){
  pin.position.set(.15,1.06,.29);a.root.add(pin)
  }
  }
- avatars.set(name,a);a.root.position.set(p.x,0,p.z)}
+ avatars.set(name,a);a.root.position.set(p.x,p.y??groundY(p.x,p.z),p.z)}
+ if(!a.arts&&!p.job){
+ a.arts={}
+ for(const [name,color] of [['bolt',0x86edff],['turret',0xffad4c],['banner',0xf35627]]){
+ const m=new T.Mesh(name==='banner'?new T.BoxGeometry(.8,1.5,.09):new T.OctahedronGeometry(name==='bolt'?.21:.55),new T.MeshBasicMaterial({color}))
+ a.arts[name]=m;scene.add(m)
+ }
+ }
+ for(const [key,m] of Object.entries(a.arts||{})){
+ const v=p[key];m.visible=v?.until>w.time
+ if(m.visible){m.position.set(v.x,groundY(v.x,v.z)+1.1,v.z);m.rotation.y=time}
+ }
  let g=a.root,rate=1-Math.exp(-dt*22)
- g.position.lerp(new T.Vector3(p.x,0,p.z),rate)
+ g.position.lerp(new T.Vector3(p.x,p.y??groundY(p.x,p.z),p.z),rate)
  g.rotation.y+=Math.atan2(Math.sin(p.yaw-g.rotation.y),Math.cos(p.yaw-g.rotation.y))*rate
  if(name===id){
  if(p.left>(a.prev||0))sound(p.act==='roll'?'roll':p.act?.startsWith('attack')?'swing':'')
@@ -115,6 +130,11 @@ function choose(i){
  $('choices').innerHTML=races.map((v,j)=>'<button class="'+(j===i?'on':'')+'"><i>'+['✧','☽','♢','⚒'][j]+'</i>'+v+'</button>').join('')
  Array.from($('choices').children).forEach((b,j)=>b.onclick=()=>choose(j))
  $('trait').textContent=['Roadborn  ·  Run 20% faster','Rune sight  ·  Gather from farther away','Greyfang  ·  Lunging strikes and double base damage','Stonecraft  ·  Mine double ore'][k]
+ if(document.body.hasAttribute('data-accounts')){
+ $('multi').className='gold';$('enter').className='';$('enter').before($('multi'))
+ $('multi').textContent='Join shared village　 ⟶';$('enter').textContent='Play solo'
+ return
+ }
  $('enter').textContent=(saved?.players.You.k===i?'Continue in Alderfall':'Enter Alderfall')+'　 ⟶'
 }
 function start(shared){
@@ -122,9 +142,9 @@ function start(shared){
  if(!shared&&saved&&saved.players.You.k!==k&&!confirm('Replace your solo save with a new character?'))return
  if(shared){
  online=true;ws=new WebSocket(location.origin.replace(/^http/,'ws'))
- ws.onopen=()=>ws.send(JSON.stringify({k,deltas:true,profile:localStorage.getItem('alder-profile')}))
+ ws.onopen=()=>ws.send(JSON.stringify({k,deltas:true,profile:document.body.hasAttribute('data-accounts')?undefined:localStorage.getItem('alder-profile')}))
  ws.onmessage=e=>{let msg=JSON.parse(e.data);if(msg.patch){apply(w,msg.patch);return}if(msg.profile){if(!localStorage.getItem('alder-profile')||!msg.guest)localStorage.setItem('alder-profile',msg.profile)}else if(msg.id)id=msg.id;else{w=msg.world;if(!playing&&w.players[id])begin()}}
- ws.onclose=()=>{$('multi').textContent='Village offline • Try again';if(playing){$('modal').hidden=false;$('modal').innerHTML='<h2>Connection lost</h2><button onclick="location.reload()">Return to title</button>'}}
+ ws.onclose=e=>{$('multi').disabled=false;$('enter').disabled=false;$('multi').textContent=(e.reason||'Disconnected')+' • Try again';if(playing){$('modal').hidden=false;$('modal').innerHTML='<h2>Connection lost</h2><button id=restart>Return to title</button>';$('restart').onclick=()=>location.reload()}}
  }else{online=false;if(saved?.players.You.k===k){
  w=saved
  let elapsed=Math.min(600,Math.max(0,(Date.now()-(w.savedAt||Date.now()))/1000)),old=w.stage
@@ -153,7 +173,7 @@ $('equipment').onclick=equipment
 function directory(){
  keys={};paused=!online;journal(w,w.players[id],name=>track=name,dismiss)
 }
-$('prompt').onclick=meet
+$('prompt').onclick=()=>{if($('prompt').textContent.startsWith('Z'))pending='rift';else meet()}
 $('journal').onclick=directory
 function begin(){
  init(w)
@@ -161,25 +181,40 @@ function begin(){
 }
 function save(){if(playing&&!online){w.savedAt=Date.now();localStorage.setItem(key,JSON.stringify(w))}}
 window.onpagehide=save;setInterval(save,2000)
-$('enter').onclick=()=>start(false);$('multi').onclick=()=>start(true)
+$('enter').onclick=()=>start(false);$('multi').onclick=()=>accountMenu(()=>{if(playing)return;$('multi').disabled=$('enter').disabled=true;start(true)})
 function modal(win=false){
  keys={};paused=!online;$('modal').hidden=false
  $('modal').innerHTML='<small>Alderfall　 /　 '+(online?'Shared village':'Solo village')+'</small><h2>'+(win?'The beacon burns':'Realm ledger')+'</h2><p>'+ (win?'The market and tool stall are open. Explore the wilds or return to the title.':'Deliver 2 ore and 1 rune to the guild. Invest 6 crowns with the elder. Race rivals to fund six projects. Sell spare ore to Moss or Vale with T. Guard with F when the warning ring turns gold.')+'</p><small>90 crowns　 ·　 '+w.trade+' NPC shipments</small><p>'+Object.entries({...w.cash,Offline:w.reserved||0,Exchange:(w.market||[]).reduce((n,s)=>n+s.till,0),Villagers:w.bots.reduce((n,b)=>n+b.purse,0),...Object.fromEntries(Object.entries(w.players).map(([i,p])=>[i,p.coins]))}).map(([a,b])=>a+' '+b).join('　')+'</p><div id=log>'+w.log.slice(0,6).join('<br>')+'</div><button class=gold id=close>Keep exploring</button> <button id=again>'+(online?'Leave village':'New realm')+'</button>'
  let ranks=[...w.bots,...Object.entries(w.players).map(([name,p])=>({...p,name,job:'Adventurer',task:'Exploring',purse:p.coins}))].sort((a,b)=>(b.works-a.works)||(b.kills-a.kills))
  $('log').insertAdjacentHTML('beforebegin','<small>Village standings · '+w.stage+' funded</small><table><thead><tr><th>Resident</th><th>Activity</th><th>Gold</th><th>Builds</th><th>Kills</th></tr></thead><tbody>'+ranks.map(b=>'<tr><td>'+b.name+'</td><td>'+(b.task||b.job)+'</td><td>'+b.purse+'</td><td>'+b.works+'</td><td>'+b.kills+'</td></tr>').join('')+'</tbody></table><small>Recent events</small>')
  $('close').onclick=()=>{paused=false;$('modal').hidden=true}
+ if(online&&document.body.hasAttribute('data-accounts')){
+ const out=document.createElement('button');out.textContent='Sign out';$('modal').append(out)
+ out.onclick=async()=>{const res=await fetch('/account/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(res.ok)location.reload();else out.textContent='Sign out failed • Retry'}
+ }
  $('again').onclick=()=>{if(online||confirm('Replace your solo village?')){playing=false;if(!online)localStorage.removeItem(key);location.reload()}}
 }
-$('book').onclick=()=>modal();$('action').onclick=()=>pending='use'
+$('book').onclick=()=>modal();$('action').onclick=()=>pending=$('action').textContent.startsWith('Z')?'rift':'use'
+function hero(){
+ keys={};paused=!online
+ chronicle(w,w.players[id],a=>pending=a,dismiss)
+}
+$('stats').onclick=hero
 window.onkeydown=e=>{
  if(!playing||e.repeat)return
- if(contact){if(['Escape','KeyR','KeyJ'].includes(e.code))dismiss();return}
- if(e.code==='KeyJ'){if($('modal').hidden)directory();else $('close')?.click();return}
+ if(contact){if(['Escape','KeyR','Tab'].includes(e.code))dismiss();return}
+ if(e.code==='Tab'){e.preventDefault();if($('modal').hidden)directory();else $('close')?.click();return}
  if(e.code==='Escape'&&w.players[id]?.forge&&$('modal').hidden){pending='cancel';return}
  if(['Escape','KeyL'].includes(e.code)){if($('modal').hidden)modal();else $('close')?.click();return}
  if(!$('modal').hidden)return
  keys[e.code]=true
- if(e.code==='Space'){e.preventDefault();pending='strike'}
+ if(e.code==='Space'){e.preventDefault();pending='jump'}
+ if(e.code==='KeyP')hero()
+ if(e.code==='KeyJ')pending='strike'
+ if(e.code==='KeyG')pending='steal'
+ if(e.code==='KeyZ')pending='rift'
+ if(e.code==='Digit4')pending='call'
+ if(/^Digit[123]$/.test(e.code))pending='skill'+e.code[5]
  if(e.code==='KeyM')equipment()
  if(e.code==='KeyB')pending='temper'
  if(e.code==='KeyV')pending='duel'
@@ -192,14 +227,19 @@ window.onkeydown=e=>{
  if(e.code==='KeyQ')pending='roll'
 }
 window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>{keys={};drag=false}
-r.domElement.onpointerdown=e=>{if(playing){drag=true;r.domElement.setPointerCapture(e.pointerId)}}
-window.onpointerup=()=>drag=false
-window.onpointermove=e=>{if(drag){yaw+=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,.03,1.12)}}
+let moved=0
+r.domElement.oncontextmenu=e=>e.preventDefault()
+r.domElement.onpointerdown=e=>{if(playing&&!contact&&$('modal').hidden){drag=true;moved=0;r.domElement.setPointerCapture(e.pointerId)}}
+window.onpointerup=e=>{
+ if(drag&&moved<6&&e.pointerType==='mouse'&&!contact&&$('modal').hidden)pending=e.button===2?'parry':'strike'
+ drag=false
+}
+window.onpointermove=e=>{if(drag){moved+=Math.abs(e.movementX)+Math.abs(e.movementY);yaw+=e.movementX*.006;pitch=T.MathUtils.clamp(pitch+e.movementY*.004,.03,1.12)}}
 window.onwheel=e=>{if($('modal').hidden)zoom=T.MathUtils.clamp(zoom+e.deltaY*.004,3,11)}
 let stickX=0,stickZ=0,stickRun=false
 touchControls($('pad'),(x,z,run)=>{stickX=x;stickZ=z;stickRun=run},cmd=>{
  if(!playing||contact||!$('modal').hidden)return
- if(cmd==='interact')pending='use'
+ if(cmd==='interact')$('action').click()
  else if(cmd==='meet')meet()
  else pending=cmd
 })
@@ -231,8 +271,8 @@ function hud(p){
  radar(p,target)
  let contactable=nearby(w,p)
  $('prompt').textContent=contactable?'R　'+contactable.name+'   ·   '+relation(p.bonds?.[contactable.name]):''
- const zoneLabel=online?'ALDERFALL  •  '+Object.keys(w.players).length+' ONLINE':'A L D E R F A L L'
- $('stats').innerHTML='<small>'+races[p.k]+'　 /　 '+(p.secret===2?'Dawnkeeper':'Lv '+Math.floor((p.works+p.kills)/2))+'</small><br><b>♢ '+p.coins+'</b>　 '+p.ore+' ore　 '+p.runes+' runes'
+ const zoneLabel=danger(p)?'⚔ OPEN PVP · 40% MATERIAL RISK':p.z<-19?'⚠ OPEN PVP AHEAD':online?'ALDERFALL  •  '+Object.keys(w.players).length+' ONLINE':'A L D E R F A L L'
+ $('stats').innerHTML='<small>'+races[p.k]+'　 /　 '+(p.secret===2?'Dawnkeeper':'Lv '+(p.level||0))+'</small><br><b>♢ '+p.coins+'</b>　 '+p.ore+' ore　 '+p.runes+' runes　·　'+Math.floor(p.mana??60)+' MP　 P'
  let h=hour(w)
  $('area').textContent=zoneLabel+'  ·  '+String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0')
  $('news').textContent=w.newsUntil>w.time?w.news:p.nextCall>w.time?'Starcall returns in '+Math.ceil(p.nextCall-w.time)+'s':finale(w,p)
@@ -242,9 +282,14 @@ function hud(p){
  let merchant=w.bots.find(b=>b.job==='Merchant'&&dist(b,p)<3&&b.purse>=(p.talents?.merchant?3:2)&&!(b.down>w.time)&&!(p.bonds?.[b.name]?.trust<0))
  if(merchant&&p.ore)$('action').textContent='E  Interact   ·   T  Sell ore to '+merchant.name+'  +'+(p.talents?.merchant?3:2)
  $('toast').textContent=p.riposte>w.time?'Perfect guard • Strike now':p.until>w.time?p.msg:'';$('hp').style.width=p.hp/maxHP(p)*100+'%';$('shade').style.opacity=p.inv>.68?.75:0
+ if(p.zone==='abyss'){
+ $('task').innerHTML='<small>ABYSSAL RIFT　 /　 '+(p.ash||0)+' ash</small><br>North · Penance　 South · Return<br>West · Market　 East · Forge'
+ $('action').textContent=dist(p,portal)<3?'Z　 Return':'E　 Interact'
+ }else if(dist(p,{x:0,z:-31})<3)$('prompt').textContent='Z　 Step into the Rift'
+ if(w.war)$('news').textContent=['Gate siege','Generals clash','Throne duel'][w.war.round]+' • '+w.war.score.map(Math.floor).join(' / ')
  let n=0
  function tag(x,y,z,name){
- let t=new T.Vector3(x,y,z).project(cam)
+ let t=new T.Vector3(x,y+groundY(x,z),z).project(cam)
  if(t.z<0||t.z>1||Math.abs(t.x)>.94||Math.abs(t.y)>.75)return
  let el=labels[n]??=$('labels').appendChild(document.createElement('span'));n++;el.className='tag';el.textContent=name;el.hidden=false;el.style.left=(1+t.x)*50+'%';el.style.top=(1-t.y)*50+'%'
  }
@@ -254,8 +299,8 @@ function hud(p){
  if(target.name==='Rune ore')tag(target.x,2.2,target.z,'◆')
  for(let b of people(w))if(dist(p,b)<5||selected===b)tag(b.x,b.down>w.time?.9:2.52,b.z,b.name+' · '+(b.wind>0?'⚠ Guard':b.down>w.time?'Wounded':b.vital<8?b.vital+'/8':b.task||b.job))
  for(let s of w.shops)if(dist(p,s)<9)tag(s.x,3,s.z,s.owner+' · '+goods[s.type])
- for(let [i,q] of Object.entries(w.players))if(i!==id)tag(q.x,2.5,q.z,i)
- for(let f of w.foes)if(!f.dead&&dist(f,p)<9)tag(f.x,f.max>3?3.4:2.4,f.z,f.wind>0?'⚠  Guard or dodge':(f.max>3?'Bell guardian':'Wisp')+'  '+f.hp+'/'+f.max)
+ for(let [i,q] of Object.entries(w.players))if(i!==id&&dist(p,q)<45)tag(q.x,2.5,q.z,i)
+ for(let f of w.foes)if(!f.dead&&dist(f,p)<9)tag(f.x,f.max>3?3.4:2.4,f.z,f.wind>0?'⚠  Guard or dodge':(f.stun>w.time?'Staggered':f.kind||'Wisp')+'  '+f.hp+'/'+f.max)
 }
 function frame(now){
  let dt=Math.min(.065,(now-last)/1000);last=now;time+=dt
@@ -281,16 +326,16 @@ function frame(now){
  let ring=warnings[0].clone();ring.material=ring.material.clone();scene.add(ring);av.warning=ring
  }
  av.warning.visible=b.wind>0&&!(b.down>w.time)
- if(av.warning.visible){av.warning.position.set(b.x,.1,b.z);av.warning.scale.setScalar(b.site!=null?3.1:2.6);av.warning.material.color.setHex(b.wind<.36?0xffda64:0xf44325)}
+ if(av.warning.visible){av.warning.position.set(b.x,groundY(b.x,b.z)+.1,b.z);av.warning.scale.setScalar(b.site!=null?3.1:2.6);av.warning.material.color.setHex(b.wind<.36?0xffda64:0xf44325)}
  av.root.rotation.z=T.MathUtils.damp(av.root.rotation.z,b.down>w.time?1.54:0,12,dt)
  if(b.vital<av.vital){burst(b.x,b.z,0xffbe73,15);sound('impact');shake=.1}
  av.vital=b.vital
  }
- mobs.forEach((g,i)=>{let f=w.foes[i];g.visible=!f.dead;g.position.set(f.x,(i===6?1.72:1.05)+.14*Math.sin(time*4+i),f.z);g.rotation.y=f.yaw;g.rotation.z=f.flash?Math.sin(f.flash*26)*.42:0
+ mobs.forEach((g,i)=>{let f=w.foes[i];g.visible=!f.dead;g.position.set(f.x,groundY(f.x,f.z)+(i===6?1.72:1.05)+.14*Math.sin(time*4+i),f.z);g.rotation.y=f.yaw;g.rotation.z=f.flash?Math.sin(f.flash*26)*.42:0
  let circle=warnings[i];circle.visible=!f.dead&&f.wind>0
- if(circle.visible){circle.position.set(f.x,.095,f.z);circle.scale.setScalar(f.radius);circle.material.color.setHex(f.wind<.36?0xffda64:0xf44325);g.position.y+=.32}
+ if(circle.visible){circle.position.set(f.x,groundY(f.x,f.z)+.095,f.z);circle.scale.setScalar(f.radius);circle.material.color.setHex(f.wind<.36?0xffda64:0xf44325);g.position.y+=.32}
  if(f.flash&&!g.was){burst(f.x,f.z,0xff8863,16);if(playing&&w.players[id]&&dist(w.players[id],f)<6){
- let marker=document.createElement('b'),pt=new T.Vector3(f.x,2,f.z).project(cam)
+ let marker=document.createElement('b'),pt=new T.Vector3(f.x,groundY(f.x,f.z)+2,f.z).project(cam)
  marker.className='damage';marker.textContent=f.damage===0?'GUARD':'−'+(f.damage||1);marker.style.left=(1+pt.x)*50+'%';marker.style.top=(1-pt.y)*50+'%';$('labels').appendChild(marker);setTimeout(()=>marker.remove(),690)
  shake=.12;sound('impact')}}g.was=f.flash})
  for(let a of sparks){a.m.position.addScaledVector(a.v,dt);a.v.y-=9*dt;a.life-=dt;a.m.scale.setScalar(Math.max(0,a.life*2));if(a.life<=0){scene.remove(a.m);a.m.material.dispose()}}
@@ -302,12 +347,15 @@ function frame(now){
  let p=w.players[id]
  if(p){
  for(let [i,q] of Object.entries(w.players))animate(i,q,dt)
- for(let [i,a] of avatars)if(i.startsWith('Player ')&&!w.players[i]){scene.remove(a.root);avatars.delete(i)}
+ for(let [i,a] of avatars)if(i.startsWith('Player ')&&!w.players[i]){scene.remove(a.root);for(const m of Object.values(a.arts||{}))scene.remove(m);avatars.delete(i)}
  let pos=avatars.get(id).root.position
+ scene.fog.density=p.zone==='abyss'?.051:.0185
+ if(p.zone==='abyss')scene.fog.color.setHex(0x6c192e)
+ if(Math.abs(pos.x-p.x)>50)pos.set(p.x,p.y||0,p.z)
  let d=zoom,dx=-Math.sin(yaw)*Math.cos(pitch),dz=Math.cos(yaw)*Math.cos(pitch)
  for(let l=.45;l<zoom;l+=.15)if(Math.max(Math.abs(pos.x+dx*l),Math.abs(pos.z+dz*l))<34.9&&!clear(pos.x+dx*l,pos.z+dz*l,.05)){d=Math.max(.5,l-.22);break}
  shake=Math.max(0,shake-dt)
- cam.position.set(pos.x+dx*d+Math.random()*shake,1.22+Math.sin(pitch)*d,pos.z+dz*d);cam.lookAt(pos.x,1.21,pos.z);cam.updateMatrixWorld()
+ cam.position.set(pos.x+dx*d+Math.random()*shake,pos.y+1.22+Math.sin(pitch)*d,pos.z+dz*d);cam.lookAt(pos.x,pos.y+1.21,pos.z);cam.updateMatrixWorld()
  if((ui-=dt)<=0){hud(p);ui=.075}
  status(w,p)
  }
@@ -319,7 +367,7 @@ function frame(now){
  else if(dist(b,w.players[id])<3.5){
  let g=avatars.get(b.name).root,a=Math.atan2(w.players[id].x-b.x,w.players[id].z-b.z)-.68
  g.rotation.y=a+.35;avatars.get(id).root.visible=false
- let h=b.down>w.time?.52:1.1
+ let h=groundY(b.x,b.z)+(b.down>w.time?.52:1.1)
  cam.position.set(b.x+3.15*Math.sin(a),h+.43,b.z+3.15*Math.cos(a))
  cam.lookAt(b.x-.62*cam.aspect*Math.cos(a),h,b.z+.62*cam.aspect*Math.sin(a))
  }

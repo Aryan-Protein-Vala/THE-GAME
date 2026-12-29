@@ -1,0 +1,12 @@
+services:
+  realm:
+    build: .
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the public HTTPS origin without a trailing slash}
+    volumes:
+      - realm-data:/data
+    ports:
+      - "127.0.0.1:4189:4189"
+    restart: unless-stopped
+volumes:
+  realm-data:

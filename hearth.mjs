@@ -66,7 +66,7 @@ export function work(w,p,id,cmd){
  f.phase++;f.start=w.time
  if(f.phase<4)return
  p.ore-=2;p.runes--
- let score=f.total*25+(p.k===3?5:0)+Math.min(5,p.forged||0)
+ let score=f.total*25+Math.min(8,(p.stats?.DEX||0)*(p.k===3?1.5:1))+(p.k===3?5:0)+Math.min(5,p.forged||0)
  let tier=score>=98&&p.cores?5:score>=92?4:score>=83?3:score>=70?2:score>=55?1:0
  if(tier===5)p.cores--
  p.forge=null;p.forged=(p.forged||0)+1
@@ -76,6 +76,7 @@ export function work(w,p,id,cmd){
  if(tier>=4&&!w.firstBlade){w.firstBlade={...p.blade};w.news='Alderfall’s first '+grades[tier]+' blade • '+maker;w.newsUntil=w.time+9}
  return tell(grades[tier]+' '+p.blade.name+'  #'+serial+' • Forged by '+maker)
  }
+ if(cmd==='price'){p.price=(p.price||0)%12+1;return tell('Next listing • '+p.price+' crowns')}
  if(cmd==='swap'){if(p.reserve)[p.blade,p.reserve]=[p.reserve,p.blade];return}
  if(!/^(list|collect|order[0-9]+)$/.test(cmd))return
  if(dist(p,exchange)>3)return tell('Visit the blade exchange southeast of the square')
@@ -84,15 +85,17 @@ export function work(w,p,id,cmd){
  if(cmd==='list'){
  if(mine)return tell('Collect your last order first')
  if(!p.blade?.dur)return tell('Equip a working blade')
- w.market.push({owner:p.maker,item:p.blade,till:0,price:2+p.blade.tier,lot:w.lot=(w.lot||0)+1})
+ w.market.push({owner:p.maker,item:p.blade,till:0,price:p.price||2+p.blade.tier,levy:w.tax||0,lot:w.lot=(w.lot||0)+1})
  p.blade=p.reserve;p.reserve=null;return tell('Your blade is on display • M to manage')
  }
  if(cmd==='collect'){
  if(!mine)return tell('No open order')
  if(mine.item&&p.blade&&p.reserve)return tell('Free a blade slot first')
  if(mine.item){if(p.blade)p.reserve=mine.item;else p.blade=mine.item}
- p.coins+=mine.till;w.market.splice(w.market.indexOf(mine),1)
- return tell(mine.item?'Blade returned':'Collected '+mine.till+' crowns')
+ const due=(p.taxCarry||0)+mine.till*(150+(mine.levy||0)*(p.deeds>=5000?80:100))
+ const fee=Math.floor(due/10000);p.taxCarry=due%10000
+ w.cash.Elders+=fee;p.coins+=mine.till-fee;w.market.splice(w.market.indexOf(mine),1)
+ return tell(mine.item?'Blade returned':'Collected '+(mine.till-fee)+' crowns • '+fee+' tax')
  }
  let order=w.market.find(s=>s.lot===Number(cmd.slice(5)))
  if(!order?.item||mine===order)return tell('Unavailable')
@@ -133,5 +136,5 @@ export function updateHero(w,p,id,u,dt){
  if(p.tired)u.run=false
  else p.stamina=Math.max(0,p.stamina-11*dt)
  }
- if(!u.run&&p.left<=0)p.stamina=Math.min(100,p.stamina+29*dt)
+ if(!u.run&&p.left<=0)p.stamina=Math.min(100+(p.stats?.STA||0)*2,p.stamina+29*dt*(p.hidden?.Persistence?1.2:1))
 }

@@ -1,4 +1,6 @@
-# The Living Realm — Emberworks
+# The Living Realm — Riftbound
+
+**[Play with friends and see the phase checklist](PLAYTEST.md)** · Launch **Share Alderfall.command** for a temporary HTTPS room.
 
 A small desktop fantasy sandbox about a village that grows while you make friends, enemies and a living. Fifteen named residents share a world of 90 crowns. Merchants buy supplies, miners compete with you for the same deposits, and villagers can fund construction without you.
 
@@ -20,7 +22,7 @@ Read the [two-review decision log](REVIEW.md) for the scope, open risks and next
 2. At Bram, B starts smithing. Press B in the gold zone once for each of the four steps. Timing, kin and practice affect quality. A guardian core is required for Mythic gear. Escape cancels the attempt. E still helps with village orders.
 3. M shows the equipped blade and reserve. Repair at Bram for one ore. Each repair costs five points of maximum integrity. The blade retires when maximum integrity reaches zero.
 4. Track the striped Blade Exchange stall from M. List the equipped blade, then collect proceeds or withdraw unsold stock at the stall. The watch periodically buys serviceable weapons if the tool stall is open and funds allow.
-5. V challenges a nearby player or accepts an incoming challenge. Use Space to spar and V again to end it. Duel health is separate. Watch the green stamina bar when attacking, sprinting, rolling or guarding.
+5. V challenges a nearby player or accepts an incoming challenge. Click to spar and V again to end it. Duel health is separate. Watch the green stamina bar when attacking, sprinting, rolling or guarding.
 6. Harming villagers costs deeds. Witnesses can alert Finn. Pay restitution near the elder using M. This does not erase a personal grudge.
 
 On touch devices, use landscape orientation, move with the left stick and drag on the scene to look around. Tap Forge in place of B. Tested with Chromium touch emulation. Hardware performance is unmeasured.
@@ -34,10 +36,13 @@ Meet Lark beside the south road. Offer a handshake. Mine a blue crystal, return 
 | WASD, Shift | Walk, sprint |
 | Drag or left/right arrows, scroll | Rotate view, zoom |
 | R | Meet the nearest resident or use a shop |
-| J | Read memories, requests, friendships, rivalries and shop records. Track a person or shop |
+| Tab | Read memories, requests, friendships, rivalries and shop records. Track a person or shop |
 | E | Mine, sell at the guild, hammer at the forge, invest or use a landmark |
 | T | Sell one ore to Moss or Vale if they have money and trust you |
-| Space, Q, F | Combo, dodge, timed guard. Guard as the warning turns gold, then counter |
+| Space | Jump |
+| P, 1–3, 4 | Character sheet, kin arts, Starcall |
+| Z, G | Cross the north bell portal, steal at a stocked stall |
+| Click or J, Q, F | Combo, dodge, timed guard. Guard as the warning turns gold, then counter |
 | X | Intentionally attack a nearby villager. Ordinary attacks target monsters |
 | L | Inspect the ledger, see village standings or restart solo |
 | Esc | Close the current panel or open the ledger |
@@ -58,11 +63,11 @@ Build trust through a handshake and gifts. Trusted builders ask you to fund a pr
 
 ## Shared play and privacy
 
-This server is for trusted playtests. It defaults to loopback, accepts up to eight connections, and has no public account system, moderation or transport encryption. For private Wi-Fi testing only, use `HOST=0.0.0.0 PORT=4174 node server.mjs` and connect through the host's LAN address. Do not expose the server to the public internet.
+Use the [friends launcher](PLAYTEST.md) for account-based play. The default npm start server is a separate loopback guest world.
 
 Shared progress uses the Node SQLite module. On first startup the server imports the previous .alderfall-PORT.json if available and retains the source. New checkpoints go to .alderfall-PORT.sqlite every five seconds, on disconnect and on graceful shutdown. Use one process per save. Stop the server before copying the database for backup.
 
-The same browser profile at the same URL restores the character, kin, inventory, coins and relationships. A second connection with that key is temporary. Browser storage is the only key to a character. Losing it can strand coins. Do not share browser credentials or local save files. This is a private alpha without recoverable accounts. The standalone HTML and server solo mode use browser storage separately.
+In local guest mode, the same browser profile at the same URL restores the character, kin, inventory, coins and relationships. A second connection with that key is temporary. Browser storage is the only key to a character. Losing it can strand coins. Do not share browser credentials or local save files. Public play uses a separate account database and recovery codes. The standalone HTML and server solo mode use browser storage separately.
 
 ## Development
 

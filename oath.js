@@ -1,3 +1,4 @@
+import {groundY} from './map.mjs'
 import * as T from 'three'
 export function oathEffects(scene){
  const rays=[]
@@ -18,7 +19,7 @@ export function oathEffects(scene){
  if(!(p.pulse>w.time))continue
  for(let i=0;i<3;i++){
  let m=rays[n++]||wave(),v=Math.max(0,(1.1-(p.pulse-w.time)-i*.12)/.86)
- m.visible=true;m.position.set(p.px,.12+i*.08,p.pz);m.scale.setScalar(Math.min(1,v)*7);m.material.opacity=Math.max(0,1-v)
+ m.visible=true;m.position.set(p.px,groundY(p.px,p.pz)+.12+i*.08,p.pz);m.scale.setScalar(Math.min(1,v)*7);m.material.opacity=Math.max(0,1-v)
  }
  }
  for(let i=n;i<rays.length;i++)rays[i].visible=false

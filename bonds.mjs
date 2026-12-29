@@ -45,7 +45,7 @@ export function link(a,b,n){
  if(!a.affinity||!b.affinity||a===b)return
  a.affinity[b.name]=b.affinity[a.name]=Math.min(6,Math.max(-6,(a.affinity[b.name]||0)+n))
 }
-export function price(p,b){let t=p.bonds?.[b.name]?.trust||0;return t<0?5:t>=3?2:3}
+export function price(p,b){let t=p.bonds?.[b.name]?.trust||0;return t<0?5:t>=3||p.hidden?.Dignity?2:3}
 const names={merchant:'A fair measure',hunter:'Two sets of tracks',builder:'A roof for winter',mercy:'What the blade broke'}
 export function quest(p,b,r){
  if(!r?.quest)return ''
@@ -82,11 +82,12 @@ export function action(w,p,id,b,cmd){
  }
  if(r.trust<=-3||r.attacks)return say('Make amends before asking for favors.')
  if(cmd==='buy'){
+ if(p.deeds<=-1000)return say('The watch has banned you from town stalls.')
  let shop=w.shops.find(s=>s.owner===b.name),cost=price(p,b)
  if(!shop||!shop.stock)return say('Out of stock.')
  if(p.coins<cost)return say('That costs '+cost+' crowns.')
  p.coins-=cost;b.purse+=cost;shop.stock--;shop.sales++;shop.revenue+=cost
- if(shop.type===0)p.hp=p.craft===2?8:6
+ if(shop.type===0)p.hp=maxHP(p)
  if(shop.type===1)p.oil=w.time+60
  if(shop.type===2)p.runes+=3
  note(w,r,1,'You came to my shop for '+goods[shop.type].toLowerCase()+'.')
@@ -124,7 +125,7 @@ export function action(w,p,id,b,cmd){
  say('Hidden request • '+quest(p,b,r))
  }
 }
-export function maxHP(p){return (p.craft===2?8:6)+(p.talents?.builder?2:0)}
+export function maxHP(p){return Math.floor((p.stats?.STA||0)*(p.k===3?1.25:1)/2)+(p.craft===2?8:6)+(p.talents?.builder?2:0)}
 export function wound(w,p,id,b){
  if(!b||dist(b,p)>3||b.down>w.time)return
  let r=bond(p,b);r.attacks++;r.quest='';r.trust=Math.min(0,r.trust)
