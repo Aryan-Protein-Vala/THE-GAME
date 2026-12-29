@@ -1,0 +1,5 @@
+node_modules/
+.alderfall*
+.DS_Store
+.env*
+*.log
