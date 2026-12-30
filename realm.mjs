@@ -1,3 +1,4 @@
+import {district,commands,investigate,crack,held,impact,counter} from './district.mjs'
 import {walkable,unstick,streetTick,streetAction,interact,inside,bump,ride} from './street.mjs'
 import {roles,pvpDamage,guardReward,protectedBy} from './roles.mjs'
 import {direct,desk,deskCommand} from './director.mjs'
@@ -93,6 +94,25 @@ function playerStep(w,p,id,u,dt){
  if(deskCommand(u.action))desk(w,p,u.action)
  grow(w,p,u.action,dt);frontier(w,p,id,u.action)
  motion(p,dt,u.action==='jump'&&p.left<=0,(x,z)=>walkable(w,x,z))
+ p.tradePath??=p.k
+ if(commands(u.action)){
+ if(u.action==='sweep'||u.action==='lunge'){
+ if(p.zone!=='alderfall'||p.duel||inside(p)>=0||p.left>0||held(w,id))return
+ if(p.stamina<15)return tell(w,p,'Catch your breath')
+ if(u.x||u.z)p.yaw=Math.atan2(u.x||0,u.z||0)
+ p.stamina-=15;p.tech=u.action;p.combo=u.action==='sweep'?1:0
+ act(p,'attack'+p.combo,p.tech==='sweep'?.68:.5)
+ if(p.tech==='lunge'){
+ const gap=Math.min(2.5,...w.foes.filter(f=>!f.dead&&Math.cos(near(p,f)-p.yaw)>.87).map(f=>dist(p,f)))
+ const push=Math.max(0,gap-1.2)*7
+ p.vx=Math.sin(p.yaw)*push;p.vz=Math.cos(p.yaw)*push
+ }
+ return
+ }
+ if(p.left<=0||!['lift','clinch','castoff'].includes(u.action))investigate(w,p,id,u.action)
+ return
+ }
+ if(held(w,id)&&['strike','hurt','roll'].includes(u.action))return tell(w,p,'H to throw the crate or Y to set it down')
  if(u.action==='use'&&p.left<=0&&streetAction(w,p)){
  interact(w,p,id)
  if(!p.riding)act(p,'social',.55)
@@ -167,6 +187,7 @@ function playerStep(w,p,id,u,dt){
  if(p.act)p.moving=0
  let speed=p.act==='roll'?6.7:p.k!==1&&p.act.startsWith('attack')&&!p.hit&&w.foes.some(f=>!f.dead&&dist(p,f)>1.65&&dist(p,f)<4)?(p.k===2?4:2.4):p.moving===2?(p.k===0?8.4:7):p.moving?3.6:0
  if(p.sneaking)speed*=.48
+ if(held(w,id))speed*=.57
  speed*=1+Math.min(.4,power(p,"AGI")*.012)
  const ease=p.act?1:Math.min(1,dt*(speed?14:18))
  p.walkX=(p.walkX||0)*(1-ease)+Math.sin(p.yaw)*ease*speed
@@ -188,6 +209,17 @@ function playerStep(w,p,id,u,dt){
  if(p.victim){
  wound(w,p,id,people(w).find(b=>b.name===p.victim));p.victim=''
  }else if(p.act.startsWith('attack')){
+ const tech=p.tech;delete p.tech
+ if(p.zone==='alderfall'&&!p.duel&&!w.foes.some(f=>!f.dead&&dist(p,f)<3.6&&Math.cos(near(p,f)-p.yaw)>0))crack(w,p,id)
+ if(tech){
+ for(const f of w.foes)if(!f.dead&&dist(p,f)<(tech==='sweep'?3:3.6)&&Math.cos(near(p,f)-p.yaw)>(tech==='sweep'?-.45:.87)){
+ counter(w,p,f)
+ deal(w,p,f,tech==='sweep'?1:2)
+ f.slam=id;f.slamEnd=w.time+.45;f.wind=0;f.stun=w.time+.55
+ f.vx=Math.sin(near(p,f))*13;f.vz=Math.cos(near(p,f))*13
+ }
+ return
+ }
  if(p.k===1){
  const freeze=p.combo===2||p.blade?.rune==='Frost'&&p.blade.dur>0
  const damage=(2+(p.smith?1:0)+(p.combo===2?1:0))*(p.secret===2?2:1)+Math.floor(power(p,'MAG')/4)+(p.blade?.dur?1+Math.floor(p.blade.tier/2):0)+(p.riposte>w.time?4:0)
@@ -216,7 +248,7 @@ function playerStep(w,p,id,u,dt){
  if(f.stun>w.time)damage*=2
  else if(f.kind==='Sentinel')damage=Math.max(1,damage-1)
  f.poise=Math.max(0,(f.poise??(f.max>3?8:3))-(p.combo===2?5:p.k===3?3:1)-Math.floor(power(p,'STR')/5))
- deal(w,p,f,damage)
+ counter(w,p,f);deal(w,p,f,damage)
  if(f.poise===0||p.riposte>w.time){
  const push=p.k===2?16:8
  f.vx=Math.sin(near(p,f))*push;f.vz=Math.cos(near(p,f))*push
@@ -235,7 +267,7 @@ export function step(w,inputs,dt){
  const listing=w.market.find(s=>staffed(w,storefront(w,s.owner))&&s.item&&s.item.dur>=40&&w.cash.Elders>=s.price+24)
  if(listing){w.cash.Elders-=listing.price;listing.till=listing.price;record(w,'Watch bought '+listing.item.name+' for '+listing.price);listing.item=null}
  }
- streetTick(w,dt)
+ district(w,dt);streetTick(w,dt)
  w.stock=w.stock.map((t,i)=>t>0&&t<=dt&&Object.values(w.players).some(p=>dist(p,point(mines[i]))<1.2)?.5:Math.max(0,t-dt))
  for(let [id,p] of Object.entries(w.players)){let u=inputs[id]||{};playerStep(w,p,id,u,dt);u.action=''}
  life(w,dt);live(w,dt,record)
@@ -255,6 +287,7 @@ export function step(w,inputs,dt){
  if(f.stun&&w.time>=f.stun){f.poise=f.max>3?8:3;f.stun=0}
  if(f.dead&&f.summon)continue
  if(f.dead){f.orb=null;f.dead=Math.max(0,f.dead-dt);if(!f.dead){f.poise=f.max>3?8:3;f.enraged=false;f.hp=f.max;f.x=f.ox;f.z=f.oz}continue}
+ impact(w,f,dt)
  if(f.vx||f.vz)motion(f,dt,false)
  if(f.stun>w.time)continue
  f.cd-=dt
@@ -276,7 +309,7 @@ export function step(w,inputs,dt){
  for(let p of Object.values(w.players)){
  if(p.riding||inside(p)>=0||p.duel||dist(p,{x:6,z:8})<3||dist(source,p)>range||p.y>groundY(p.x,p.z)+1||p.inv>0)continue
  if(p.act==='parry'&&p.left>.24-Math.min(.14,power(p,'DEX')*.004)-(p.hidden.Composure?.015:0)){
- p.guards=(p.guards||0)+1;f.poise=0;f.stun=w.time+2
+ p.guardMark=index;p.guards=(p.guards||0)+1;f.poise=0;f.stun=w.time+2
  if(p.diplomat>w.time)p.mana+=18
  guardReward(w,p);f.cd=2;f.flash=.21;f.damage=0;tell(w,p,'Perfect guard • Strike now for +4 damage');continue
  }

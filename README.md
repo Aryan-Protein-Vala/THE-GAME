@@ -12,6 +12,28 @@ Open **LivingRealm.html** in a desktop browser with WebGL 2, a keyboard and a mo
 
 On the development Mac, double-click **Play Alderfall.command**. On another computer, install Node.js (tested with Node 25), run `npm ci` and `npm start`, then open http://127.0.0.1:4173/. Choose **Join shared village** in two windows to try co-op.
 
+## The streets of Alderfall
+
+Press **U** to open the field journal. Pick a story, learn any trade, look up family ties, hunt for 12 hidden finds or accept a timed guild job. Solo pauses in the journal. Shared rooms keep running.
+
+![Alderfall field journal](previews/journal.jpg)
+
+| Action | Input |
+| --- | --- |
+| Lift, set down, salvage or search | Y near the object or worktable |
+| Throw a carried box | H |
+| Grapple a lesser wisp and throw it | Face it, tap H, turn with movement and tap H again within three seconds |
+| Thrust or sweep | J or Shift + J, holding a direction to aim |
+| Choose a side | 5 or 6 at the final table |
+| Practice your selected trade | I for tracking, tempering or reading stars. F then strike for Vanguard |
+| Answer a puzzle | 7, 8 or 9 following the on-screen options |
+
+Plain cargo can be carried to the guild entrance for delivery. A red strap marks an owned shipment. Witnesses can alert Finn. Bring two ore to the Watch archive for restitution. At 17:00 look for rivals walking to Stillwater Inn in the northwest. A rune can end a fight.
+
+The six journal investigations are separate from the main wage story. Each has two mutually exclusive outcomes per character. **Jobs** lists 16 repeatable commissions. The clock starts when you accept. Only new work counts. Collect rewards at the guildhall table. Abandoning a job resets that run.
+
+Run `npm test` for regression checks or `node hour-check.mjs` for an accelerated hour with one idle player. With the server running on port 4173, `PORT=4173 node field-browser.cjs` checks the journal and cargo interactions in Chromium.
+
 ## The Missing Wages
 
 Mine a blue vein with **E**. The stamp you uncover leads to Bram’s smithy on the east side of the square. Walk in through the south door, approach the coals and press **E**. Follow the trail west to the guildhall. Your decision about the ledger changes who trusts you.

@@ -23,6 +23,7 @@ export function walkable(w,x,z){
  }
  if(!building)return false
  }
+ if(w.cargo?.some(o=>!o.by&&!o.gone&&!o.fly&&!o.loot&&solid(x,z,o.x,o.z,.44,.44)))return false
  for(let i=0;i<mines.length;i++)if(!w.stock[i]&&(x-mines[i][0])**2+(z-mines[i][1])**2<1.12**2)return false
  for(const [a,b,c,d] of fixed)if(solid(x,z,a,b,c,d))return false
  for(const list of [w.shops,w.stores])if(list?.some(s=>solid(x,z,s.x,s.z,1.4,.6)))return false

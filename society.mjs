@@ -51,6 +51,7 @@ export function live(w,dt,record){
  if(i>=8&&w.cash.Elders>=18){b.purse+=6;w.cash.Elders-=6}
  }
  }
+ evening(w)
  const c=w.cash
  for(let [i,b] of w.bots.entries()){
  if(Object.values(w.players).some(p=>p.report===b.name)&&!(b.down>w.time)){
@@ -58,6 +59,7 @@ export function live(w,dt,record){
  walk(b,dt,i);continue
  }
  if(b.interrupt){if(!b.angry)b.moving=0;continue}
+ if(indoors(w,b,i,dt)){b.left-=dt;if(b.left<=0)b.act="";continue}
  openShop(w,b)
  b.wait-=dt;b.moving=0;b.left-=dt;if(b.left<=0)b.act=''
  if(i===3||i===7){
@@ -112,7 +114,7 @@ export function live(w,dt,record){
  let shop=w.shops.find(s=>s.owner===b.name)
  if(shop&&w.time>(b.shift||0)){go(b,'Tending shop',[shop.x,shop.z+1]);b.shift=w.time+58;continue}
  if(job==='Tending shop'){b.task='Serving customers';b.wait=9;continue}
- if(b.energy<12||(hour(w)>21||hour(w)<5)&&b.energy<65){go(b,'Resting',homes[i]);continue}
+ if(b.energy<12||(hour(w)>21||hour(w)<5)&&b.energy<65){go(b,'Resting',homes[b.home]);continue}
  if(b.energy<34&&b.purse&&w.stage){go(b,'Eating',[-5,5]);continue}
  if(i>=8){
  if(b.load>=2){go(b,'Trading',[21,14]);continue}
@@ -130,4 +132,58 @@ export function live(w,dt,record){
  if(ore)go(b,'Mining',ore.m,ore.j)
  else{go(b,'Looking for work',[i*2-8,4]);b.wait=2}
  }
+}
+
+// The most strained pair visits the inn. A peaceful village can keep the peace.
+function evening(w){
+ const day=Math.floor((w.time+72)/216),h=hour(w)
+ if(h<17||h>=23||w.brawl?.day===day)return
+ let pair=[0,2],low=0
+ for(const i of [0,1,2,4,5,6,8,9])for(const j of [0,1,2,4,5,6,8,9]){
+ const score=w.bots[i].affinity[w.bots[j].name]||0
+ if(i<j&&score<low){low=score;pair=[i,j]}
+ }
+ if(!low&&day===0)link(w.bots[0],w.bots[2],-1)
+ else if(!low){w.brawl={day,over:true};return}
+ w.brawl={day,pair}
+ w.news=pair.map(i=>w.bots[i].name).join(' and ')+' are heading to Stillwater Inn. Bring a rune.';w.newsUntil=w.time+7
+}
+function indoors(w,b,i,dt){
+ const dispute=w.brawl,slot=dispute?.pair?.indexOf(i)??-1,h=hour(w)
+ const night=h>=23||h<4
+ const tavern=slot>=0&&!dispute.over&&h>=17&&h<23
+ const room=tavern?2:night&&i!==3&&i!==7?b.home:null
+ if(b.inRoom!=null&&b.inRoom!==room){
+ const [x,z]=homes[b.inRoom]
+ Object.assign(b,{x,z,task:'Leaving',wait:0,path:[],act:'',moving:1})
+ delete b.inRoom
+ }
+ if(room==null)return false
+ if(b.inRoom==null){
+ const task=tavern?'Heading to Stillwater':'Walking home'
+ if(b.task!==task)go(b,task,homes[room])
+ if(walk(b,dt,i))return true
+ if(dist(b,point(homes[room]))>1){b.task='Retrying';return false}
+ b.inRoom=room;b.x=houses[room][0]+(tavern?(slot?1:-1):i%2?1:-1)*.93
+ b.z=houses[room][1]+.72;b.moving=0;b.yaw=b.x>houses[room][0]?-Math.PI/2:Math.PI/2
+ }
+ if(!tavern){b.task='Asleep';b.energy=100;return true}
+ const rival=w.bots[dispute.pair[1-slot]]
+ b.task='Waiting for '+rival.name
+ if(rival.inRoom!==2)return true
+ dispute.fight??=w.time
+ const elapsed=w.time-dispute.fight
+ b.task='Brawling'
+ if(elapsed>22){
+ dispute.over=true;link(b,rival,-1)
+ const loser=b.vital<rival.vital?b:rival
+ loser.vital=Math.max(1,loser.vital-2);loser.wait=5
+ w.news=loser.name+' left the inn bruised.';w.newsUntil=w.time+5;return true
+ }
+ if(Math.floor(elapsed/1.5)%2===slot&&!(dispute.next>w.time)){
+ dispute.next=w.time+1.35;b.act='attack0';b.left=b.duration=.65;rival.flinch=w.time+.34
+ rival.vital=Math.max(1,rival.vital-1)
+ b.bark=slot?'I earned that contract!':'You undercut me again!';b.barkUntil=w.time+1.35
+ }
+ return true
 }

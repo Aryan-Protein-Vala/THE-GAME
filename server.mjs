@@ -1,3 +1,4 @@
+import {commands} from './district.mjs'
 import {encode} from '@msgpack/msgpack'
 import {deskCommand} from './director.mjs'
 import {siegeAction} from './siege.mjs'
@@ -48,7 +49,7 @@ const accounts=new Map(w.profiles||[])
 delete w.profiles
 const sessions=new Map()
 function character(p){
- const {riding,shot,bolt,act,left,duration,hit,queue,socialQueue,q,target,victim,duel,duelHP,request,inv,wind,moving,msg,until,forge,...rest}=p
+ const {grip,guardMark,tech,riding,shot,bolt,act,left,duration,hit,queue,socialQueue,q,target,victim,duel,duelHP,request,inv,wind,moving,msg,until,forge,...rest}=p
  return rest
 }
 backDeposits(w,accounts.values())
@@ -113,7 +114,7 @@ sockets.on('connection',(ws,req)=>{
  persist()
  }
  if(!auth)ws.send(JSON.stringify({profile:key,guest}))}
- inputs[id]={x:Number.isFinite(u.x)?Math.sign(u.x)*Math.min(1,Math.abs(u.x)):0,z:Number.isFinite(u.z)?Math.sign(u.z)*Math.min(1,Math.abs(u.z)):0,run:!!u.run,action:(deskCommand(u.action)||siegeAction(u.action)||itemCommand(u.action)||['jump','steal','rift','claim','price','skill1','skill2','skill3','stat0','stat1','stat2','stat3','stat4','stat5','temper','repair','settle','duel','cancel','swap','list','collect','strike','roll','use','parry','trade','hurt','call'].includes(u.action)||(typeof u.action==='string'&&/^order[0-9]{1,10}$/.test(u.action))||(typeof u.action==='string'&&/^(visit|talk|gift|hand|aid|reconcile|buy|hurt):[0-9]{1,2}$/.test(u.action)))?u.action:inputs[id]?.action||''}
+ inputs[id]={x:Number.isFinite(u.x)?Math.sign(u.x)*Math.min(1,Math.abs(u.x)):0,z:Number.isFinite(u.z)?Math.sign(u.z)*Math.min(1,Math.abs(u.z)):0,run:!!u.run,action:(commands(u.action)||deskCommand(u.action)||siegeAction(u.action)||itemCommand(u.action)||['jump','steal','rift','claim','price','skill1','skill2','skill3','stat0','stat1','stat2','stat3','stat4','stat5','temper','repair','settle','duel','cancel','swap','list','collect','strike','roll','use','parry','trade','hurt','call'].includes(u.action)||(typeof u.action==='string'&&/^order[0-9]{1,10}$/.test(u.action))||(typeof u.action==='string'&&/^(visit|talk|gift|hand|aid|reconcile|buy|hurt):[0-9]{1,2}$/.test(u.action)))?u.action:inputs[id]?.action||''}
  last=Date.now()
  }catch{ws.close(1003)}
  })

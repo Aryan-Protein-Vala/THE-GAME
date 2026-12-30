@@ -15,7 +15,7 @@ import {inside,rooms,streetAction,desk,remark} from './street.mjs'
 import {houses} from './map.mjs'
 import {skills} from './stats.mjs'
 import {roles} from './roles.mjs'
-import {regalia} from './regalia.js'
+import {regalia,carryPose} from './regalia.js'
 import {wolf} from './wolf.js'
 import {hour,projects} from './society.mjs'
 import {awakening} from './intro.js'
@@ -35,6 +35,22 @@ const key='alderfall-age2',saved=JSON.parse(localStorage.getItem(key)||'null')
 let k=saved?.players.You.k??2,w=realm(),id='You',playing=false,online=false,ws,keys={},pending='',yaw=0,pitch=.31,zoom=5.6,drag=false,stage=0,paused=false
 let personalKeys=[]
 let stepTime=0,oldCoins=0,oldHp=6,rigs=[],avatars=new Map(),preview,labels=[],sparks=[],time=0,last=0,ui=0,tick=0,shake=0
+import {props,guide,hints} from './field.js'
+import {objective,obstacle,held,progress,units,orders} from './district.mjs'
+const renderProps=props(scene,burst,sound)
+let arrival=-100
+function skipArrival(){arrival=-100;$('arrival').hidden=true}
+function field(){
+ if(!playing||contact||!$('modal').hidden)return
+ skipArrival();keys={};paused=!online
+ if(document.pointerLockElement)document.exitPointerLock()
+ guide(w,w.players[id],a=>{track='';pending=a},dismiss)
+}
+$('fieldOpen').onclick=field
+$('fieldBar').onpointerdown=e=>{
+ const a=e.target.closest('[data-do]')?.dataset.do
+ if(a&&!contact&&$('modal').hidden)pending=a
+}
 const mobs=w.foes.map((f,i)=>wisp(scene,f.max>3,i))
 const warnings=mobs.map(()=>{
  let m=new T.Mesh(new T.RingGeometry(.91,1,54),new T.MeshBasicMaterial({color:0xff4f31,side:T.DoubleSide,transparent:true,opacity:.85,depthWrite:false}))
@@ -55,7 +71,7 @@ function actor(i,npc=false){
  m.castShadow=m.receiveShadow=true
  if(!m.isSkinnedMesh){m.visible=m.name.endsWith('_Cape')||(!npc&&m.name==='Knight_Helmet');if(m.name==='1H_Sword')weapon=m}
  })
- const kit=regalia(rig,i,npc)
+ const kit=regalia(rig,i,npc),carry=carryPose(rig)
  if(weapon){weapon.material=weapon.material.clone();weapon.visible=!npc;weapon.castShadow=true}
  const wag=i===2?wolf(rig):null
  let ward=new T.Mesh(new T.TorusGeometry(.94,.046,6,44),new T.MeshBasicMaterial({color:0x70fafa,transparent:true,opacity:.84}))
@@ -78,9 +94,9 @@ function actor(i,npc=false){
  if(p.act&&a!=='parry'){next.setLoop(T.LoopOnce,1);next.clampWhenFinished=true;next.setDuration(p.duration)}
  this.current=next
  }
- this.prev=p.left;mix.update(dt);kit(p,time)
+ this.prev=p.left;mix.update(dt);kit(p,time);if(p.carrying)carry()
  if(weapon?.material?.emissive)weapon.material.emissive.setHex(p.blade?.dur?[0x211200,0x005522,0x0035bd,0x7108c9,0xb75504,0xf0a326][p.blade.tier]:0)
- pick.visible=i!==3&&(a==='mine'||a==='hammer');if(weapon)weapon.visible=!npc&&!pick.visible&&a!=='use'
+ pick.visible=i!==3&&(a==='mine'||a==='hammer');if(weapon)weapon.visible=!npc&&!p.carrying&&!pick.visible&&a!=='use'
  let v=1-p.left/p.duration
  trail.material.color.setHex([0xffeea9,0x65eeff,0xff7631,0xffb234][i]);trail.visible=i!==1&&a.startsWith('attack')&&v>.25&&v<.8
  if(trail.visible){trail.rotation.set(Math.PI/2+.33*(p.combo===0?1:-1),0,-v*3.8);trail.material.opacity=Math.sin((v-.25)/.55*Math.PI)*.74}
@@ -136,7 +152,7 @@ function animate(name,p,dt,npc=false){
  if(p.hp<oldHp){sound('impact');shake=.11}
  oldCoins=p.coins;oldHp=p.hp
  }
- a.run(p,dt)
+ a.run(!p.job&&held(w,name)?{...p,carrying:true}:p,dt)
 }
 function rigPose(a,p){
  if(a.air&&p.grounded){burst(p.x,p.z,0xdabc8a,5);sound('step')}
@@ -200,6 +216,10 @@ $('prompt').onclick=()=>{if($('prompt').textContent.startsWith('Z'))pending='rif
 $('journal').onclick=directory
 let firstAt=-100
 function begin(){
+ const player=w.players[id]
+ if(!player.mined&&!player.kills&&!player.case&&Math.hypot(player.x,player.z-16)<1.5&&!sessionStorage.getItem('arrival')){
+ arrival=time;sessionStorage.setItem('arrival','1')
+ }
  if(!w.players[id].originDone&&!w.players[id].mined&&!w.players[id].kills)firstAt=w.time
  init(w)
  playing=true;completed=!!w.players[id].covenant;stage=w.stage;scene.remove(preview.root);$('intro').hidden=true;$('hud').hidden=false;ui=0
@@ -228,6 +248,8 @@ function hero(){
 $('stats').onclick=hero
 window.onkeydown=e=>{
  if(!playing||e.repeat)return
+ if(arrival>0){skipArrival();if(e.code==='Escape')return}
+ if(e.code==='KeyU'){if($('modal').hidden)field();else dismiss();return}
  if(e.code==='Escape'&&!contact&&$('modal').hidden&&!$('origin').hidden&&!w.players[id]?.forge){firstAt=-100;$('origin').hidden=true;return}
  if(contact){if(['Escape','KeyR','Tab'].includes(e.code))dismiss();return}
  if(e.code==='Tab'){e.preventDefault();if($('modal').hidden)directory();else $('close')?.click();return}
@@ -238,7 +260,13 @@ window.onkeydown=e=>{
  if(e.code==='Space'){e.preventDefault();pending='jump'}
  if(e.code==='KeyO')r.domElement.requestPointerLock?.()?.catch(()=>{})
  if(e.code==='KeyP')hero()
- if(e.code==='KeyJ')pending='strike'
+ if(e.code==='KeyJ')pending=e.shiftKey?'sweep':'lunge'
+ if(e.code==='KeyH')pending=held(w,id)?'castoff':'clinch'
+ if(e.code==='KeyI')pending='practice'
+ if(e.code==='KeyY')pending=$('fieldBar').querySelector('[data-do="ship"],[data-do="turnIn"],[data-do="peace"],[data-do="inspect"]')?.dataset.do||'lift'
+ if(/^Digit[789]$/.test(e.code)&&$('fieldBar').querySelector('[data-do=weigh2]')){pending='weigh'+(Number(e.code[5])-5);return}
+ if(/^Digit[56]$/.test(e.code))pending='resolve'+(Number(e.code[5])-5)
+ if(/^Digit[789]$/.test(e.code))pending='glyph'+(Number(e.code[5])-7)
  if(e.code==='KeyK')pending='sneak'
  if(e.code==='KeyG')pending='steal'
  if(e.code==='KeyZ')pending='rift'
@@ -259,7 +287,7 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>{keys={};drag=false}
 let moved=0
 r.domElement.oncontextmenu=e=>e.preventDefault()
-r.domElement.onpointerdown=e=>{if(playing&&!contact&&$('modal').hidden){drag=true;moved=0;r.domElement.setPointerCapture(e.pointerId)}}
+r.domElement.onpointerdown=e=>{if(playing&&arrival>0){skipArrival();return}if(playing&&!contact&&$('modal').hidden){drag=true;moved=0;r.domElement.setPointerCapture(e.pointerId)}}
 window.onpointerup=e=>{
  if(drag&&moved<6&&e.pointerType==='mouse'&&!contact&&$('modal').hidden)pending=e.button===2?'parry':'strike'
  drag=false
@@ -283,6 +311,7 @@ function radar(p,target){
  let c=$('map').getContext('2d');c.save();c.clearRect(0,0,300,300);c.fillStyle='#132e32eb';c.fillRect(0,0,300,300);c.translate(150,150);c.rotate(-yaw)
  function mark(x,z,r,color){let a=(x-p.x)*5,b=(z-p.z)*5;c.fillStyle=color;c.beginPath();c.arc(a,b,r,0,Math.PI*2);c.fill()}
  c.fillStyle='#53605a';c.fillRect(-175-p.x*5,-10-p.z*5,350,20);c.fillRect(-10-p.x*5,-175-p.z*5,20,350)
+ if(w.foes[p.quarry])mark(w.foes[p.quarry].x,w.foes[p.quarry].z,12,'#70ffde')
  sites.forEach(([,x,z])=>mark(x,z,7,'#ffddb1'));mines.forEach(([x,z],i)=>{if(!w.stock[i])mark(x,z,4,'#64e6eb')})
  for(let f of w.foes)if(!f.dead)mark(f.x,f.z,6,'#ff7557')
  for(let b of people(w))mark(b.x,b.z,4,(p.bonds?.[b.name]?.trust||0)<0?'#f26a55':'#dde9bf')
@@ -322,6 +351,8 @@ function hud(p){
  }
  if(p.case===3)target=w.locals[4]
  }
+ const mystery=!selected&&p.zone==='alderfall'&&objective(w,p)
+ if(mystery)target=mystery
  radar(p,target)
  let contactable=nearby(w,p)
  $('prompt').textContent=contactable?'R　'+contactable.name+'   ·   '+relation(p.bonds?.[contactable.name]):''
@@ -345,6 +376,14 @@ function hud(p){
  const lead=['Six workers went unpaid','Heat the iron stamp','Open the wage ledger','Or burn the page at the forge'][p.case||0]
  $('task').innerHTML='<small>THE MISSING WAGES</small><br><b><span style="display:inline-block;transform:rotate('+direction+'rad)">↑</span> '+cue+' · '+Math.round(dist(p,target))+'m</b><br>'+lead
  }
+ if(mystery){
+ $('task').innerHTML='<small>'+mystery.name+'</small><br><b><span style="display:inline-block;transform:rotate('+direction+'rad)">↑</span> '+(mystery.detour||rooms[mystery.i])+' · '+Math.round(dist(p,target))+'m</b><br>'+(obstacle(w,p)||(mystery.stage===2?'Choose a side':'Y　Search the table'))
+ }
+ if(p.charter){
+ const list=progress(p).filter(([,v,n])=>v<n)
+ $('news').textContent=orders[p.charter.index][0]+' · '+(list.length?list.map(([k,v,n])=>v+'/'+n+' '+units[k]).join(' · '):'Claim inside guildhall')
+ }
+ hints(w,p,id)
  if(room>=0){
  $('area').textContent=rooms[room];$('action').textContent='';$('prompt').textContent=streetAction(w,p)?'':'Approach the table · Exit south'
  }
@@ -366,9 +405,13 @@ function hud(p){
  }
  labels.forEach(l=>l.hidden=true)
  if(room>=0){
+ for(const b of w.bots)if(b.inRoom===room)tag(b.x,2.22,b.z,b.name+' · '+(b.barkUntil>w.time?b.bark:b.task))
  const a=desk(room);tag(a.x,1.84,a.z,rooms[room])
  return
  }
+ for(const o of w.cargo||[])if(!o.by&&!o.fly&&!o.gone&&dist(p,o)<4.2)tag(o.x,1.26,o.z,o.loot?(o.weapon?'Dock knife':'Salvage'):o.owner==null?'Supply crate':w.bots[o.owner].name+'’s cargo')
+ const quarry=w.foes[p.quarry]
+ if(quarry&&!quarry.dead)tag(quarry.x,2.34,quarry.z,'◇　Quarry')
  if(w.cart&&dist(p,w.cart)<11)tag(w.cart.x,2.8,w.cart.z,w.cart.until>w.time?w.cart.line:'Ore cart · E to ride')
  houses.forEach(([x,z,s],i)=>{if(dist(p,{x,z:z+3*s})<7)tag(x,3.55*s,z+2.85*s,rooms[i]+' · Walk in')})
  for(let [name,x,z] of sites)if(dist(p,{x,z})<13&&dist(p,{x,z})>=5)tag(x,2.37,z,name)
@@ -403,18 +446,19 @@ function frame(now){
  }
  if(stage<3&&w.stage>=3&&w.players[id]?.msg==='The beacon burns'&&w.players[id].until>w.time)modal(true);stage=w.stage
  }
- scenery(w,dt,w.players[id]);oaths(w)
+ renderProps(w,w.players[id]);scenery(w,dt,w.players[id]);oaths(w)
  if(!w.locals)init(w)
  for(let [i,b] of people(w).entries()){
  let a=b.flinch>w.time?['recoil',.3,b.flinch-w.time]:b.wind>0?['attack1',.75,b.wind]:b.gesture>w.time?['social',.85,b.gesture-w.time]:b.site===1&&w.phase===2?['hammer',1,1-time%1]:null
  animate(b.name,a?{...b,act:a[0],duration:a[1],left:a[2]}:b,dt,![4,6,7,13].includes(i)&&!b.angry)
  let av=avatars.get(b.name)
+ av.root.visible=b.inRoom==null||!!w.players[id]&&inside(w.players[id])===b.inRoom
  if(!av.warning){
  let ring=warnings[0].clone();ring.material=ring.material.clone();scene.add(ring);av.warning=ring
  }
  av.warning.visible=b.wind>0&&!(b.down>w.time)
  if(av.warning.visible){av.warning.position.set(b.x,groundY(b.x,b.z)+.1,b.z);av.warning.scale.setScalar(b.site!=null?3.1:2.6);av.warning.material.color.setHex(b.wind<.36?0xffda64:0xf44325)}
- av.root.rotation.z=T.MathUtils.damp(av.root.rotation.z,b.down>w.time?1.54:0,12,dt)
+ av.root.rotation.z=T.MathUtils.damp(av.root.rotation.z,b.down>w.time?1.54:b.task==='Asleep'?1.28:0,12,dt)
  if(b.vital<av.vital){burst(b.x,b.z,0xffbe73,15);sound('impact');shake=.1}
  av.vital=b.vital
  }
@@ -461,6 +505,17 @@ function frame(now){
  if(p.watch&&w.war){
  cam.position.set(196-Math.sin(yaw)*zoom*1.7,5+pitch*10,Math.cos(yaw)*zoom*1.7)
  cam.lookAt(196,0,0);cam.updateMatrixWorld()
+ }
+ if(arrival>0){
+ const t=(time-arrival)/6.8
+ if(t>=1)skipArrival()
+ else{
+ const a=(1-t)**2
+ cam.position.set(-11*a,2.95+19*a,21.32+6*a)
+ cam.lookAt(0,1.21,16-18*a);cam.updateMatrixWorld()
+ $('arrival').hidden=false
+ $('arrival').innerHTML='<small>THE LIVING REALM　 /　 ALDERFALL</small>'+(t<.48?'Six names missing from the payroll.':'Somebody kept the wages.')+'<small>ANY KEY TO SKIP</small>'
+ }
  }
  if((ui-=dt)<=0){hud(p);ui=.075}
  status(w,p)

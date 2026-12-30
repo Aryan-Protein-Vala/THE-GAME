@@ -5,7 +5,7 @@ export function town(scene,make,group,batch,box,cyl,rock){
  const timber=0x533426,oak=0x985330,gold=0xffbe59,slate=0x384050,linen=0xf3d3a0
  const rooms=houses.map(([x,z,s,t],i)=>{
  const shell=group(scene),g=group(shell,x,groundY(x,z),z);g.scale.setScalar(s)
- const accent=[0x226879,0xbe4730,0x735482][t]
+ const accent=[0x255970,0xac4422,0x903148,0x29486a,0x1b7160,0x843c73,0xb55d27,0x58722d,0x447aba,0x483e89][i]
  for(let j=-6;j<=6;j++)make(g,j%2?0xb57748:0xae6c43,j*.5,.015,0,.49,.06,5)
  make(g,linen,0,.065,.43,2.66,.022,2.92)
  make(g,accent,0,.081,.43,2.5,.02,2.74)
@@ -46,6 +46,21 @@ export function town(scene,make,group,batch,box,cyl,rock){
  }
  make(g,gold,.98,1.24,-1.4,.11,.32,.11,cyl)
  }
+ if(i===2||i===7)for(const j of [-1,1]){
+ make(g,oak,j*1.77,.55,-1.61,.44,1.1,.44,cyl)
+ for(const h of [.2,.87])make(g,slate,j*1.77,h,-1.61,.46,.105,.46,cyl)
+ if(i===2)make(g,gold,j*1.77,1.27,-1.61,.116,.33,.116,cyl)
+ }
+ if(i===9||i===8)for(let k=0;k<13;k++){
+ const a=k*2.4,r=.7+Math.sin(k)*.19
+ make(g,i===9?gold:0xbdf7ff,Math.cos(a)*r,2.16+Math.sin(a)*r,-2.02,.065,.065,.065,rock)
+ }
+ if(i===4||i===6||i===5)for(let j=-1;j<=1;j++){
+ const c=i===6?0xe09843:i===5?[0xc65643,0x319582,0x6765a1][j+1]:0x43aa94
+ make(g,c,j*.42,1.38,-1.26,.2,.25,.19,i===6?rock:cyl)
+ if(i===4)make(g,c,j*.42,1.62,-1.26,.074,.3,.074,cyl)
+ }
+ if(i===3)for(const j of [-1,1])make(g,0xbacbd4,j*.55,2,-2,.095,1.72,.08,box,j*.56)
  batch(shell)
  return shell
  })

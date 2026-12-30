@@ -1,9 +1,10 @@
 import {finale,people,closest,relation,greeting,goods,price,benefits,quest} from './bonds.mjs'
-import {dist} from './map.mjs'
+import {dist,inside} from './map.mjs'
 const $=id=>document.getElementById(id)
 export function nearby(w,p){
  let store=w.shops?.filter(s=>dist(s,p)<2.25).sort((a,b)=>dist(a,p)-dist(b,p))[0]
  let resident=closest(w,p)
+ if(resident&&inside(p)!==inside(resident))resident=null
  if(store&&(!resident||dist(store,p)<dist(resident,p)))return w.bots.find(b=>b.name===store.owner)
  return resident
 }

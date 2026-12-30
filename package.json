@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node check.mjs && node idle.mjs && node social-check.mjs && node reconnect.mjs && node hearth-test.mjs && node expansion-test.mjs && node systems-check.mjs && node kin-check.mjs && node street-check.mjs",
+    "test": "node check.mjs && node idle.mjs && node social-check.mjs && node reconnect.mjs && node hearth-test.mjs && node expansion-test.mjs && node systems-check.mjs && node kin-check.mjs && node street-check.mjs && node district-check.mjs",
     "build": "node build.cjs",
     "browser": "node test.cjs",
     "start": "node server.mjs",

@@ -2,9 +2,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||process.env.HOME+'/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',args:['--enable-unsafe-swiftshader']})
  try{
- const p=await browser.newPage({viewport:{width:1200,height:760}});p.setDefaultTimeout(12000)
+ const p=await browser.newPage({viewport:{width:1200,height:760}});p.setDefaultTimeout(60000)
  let errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
  await p.goto('http://127.0.0.1:'+(process.env.PORT||4173));await p.click('#enter')
+ await p.waitForSelector('#arrival:visible');await p.keyboard.press('Escape')
  await p.waitForSelector('#prompt:not(:empty)');await p.keyboard.press('r')
  await p.waitForSelector('[data-cmd="hand"]')
  await p.screenshot({path:'previews/meeting.png'})

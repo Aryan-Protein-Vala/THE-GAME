@@ -130,15 +130,17 @@ export function action(w,p,id,b,cmd){
 }
 export function maxHP(p){return Math.floor((p.stats?.STA||0)*(p.k===3?1.25:1)/2)+(p.craft===2?8:6)+(p.talents?.builder?2:0)}
 export function wound(w,p,id,b){
- if(!b||dist(b,p)>3||b.down>w.time)return
+ if(!b||inside(b)!==inside(p)||dist(b,p)>3||b.down>w.time)return
  let r=bond(p,b);r.attacks++;r.quest='';r.trust=Math.min(0,r.trust)
  note(w,r,-5,'You struck me. I know who did it.')
  b.vital=Math.max(0,b.vital-(p.k===2?4:3));b.flinch=w.time+.3;b.angry=id;b.until=w.time+8;b.busy=0
+ const kin=w.bots[b.family]
+ if(kin&&dist(kin,b)>7)note(w,bond(p,kin),-1,'My sibling told me about your attack.')
  let witnesses=[]
  for(let t of people(w)){
  if(t===b||dist(t,b)>7||t.down>w.time||!sees(t,b))continue
  witnesses.push(t)
- let friend=(t.affinity[b.name]||0)>=2
+ let friend=(t.affinity[b.name]||0)>=2||w.bots[t.family]===b
  note(w,bond(p,t),friend?-3:-1,'I saw you hurt '+b.name+'.')
  if(friend&&t.aggressive){t.angry=id;t.until=w.time+5}
  }

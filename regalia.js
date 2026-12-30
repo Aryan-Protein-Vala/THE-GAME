@@ -66,7 +66,8 @@ export function regalia(rig,k,npc){
  }
  const direction=new T.Vector3(),up=new T.Vector3(0,1,0),inv=new T.Quaternion(),pose=new T.Quaternion()
  return (p,t)=>{
- main.visible=off.visible=!npc&&p.act!=='use'&&p.act!=='social'&&(k===3||p.act!=='mine'&&p.act!=='hammer')
+ if(k===0&&!npc){const shield=rig.getObjectByName('Badge_Shield');if(shield)shield.visible=!p.carrying}
+ main.visible=off.visible=!p.carrying&&!npc&&p.act!=='use'&&p.act!=='social'&&(k===3||p.act!=='mine'&&p.act!=='hammer')
  if((k===1||k===3)&&main.visible){
  right.getWorldQuaternion(inv).invert()
  direction.set(k===1?-.2:-.42,1,.26).applyQuaternion(rig.parent.quaternion).applyQuaternion(inv).normalize()
@@ -78,6 +79,26 @@ export function regalia(rig,k,npc){
  focus.rotation.y=t*2;halo.rotation.y=t
  for(const [i,m] of stars.entries()){
  const a=t*2+i*1.257;m.position.set(.22*Math.cos(a),.23+.08*Math.sin(a*2),.22*Math.sin(a))
+ }
+ }
+ }
+}
+
+// Solve shoulder and elbow rotations in parent space after sampling the walk clip.
+export function carryPose(rig){
+ const arms=['l','r'].map(side=>['upperarm','lowerarm','hand'].map(n=>rig.getObjectByName(n+side)))
+ const a=new T.Vector3(),d=new T.Vector3(),origin=new T.Vector3(),target=new T.Vector3(),inverse=new T.Quaternion(),swing=new T.Quaternion()
+ return ()=>{
+ for(const [i,chain] of arms.entries()){
+ const hand=chain[2]
+ if(chain.some(v=>!v))continue
+ target.set((i?-.44:.44),1.06,.64)
+ rig.localToWorld(target)
+ for(let j=0;j<4;j++)for(const joint of [chain[1],chain[0]]){
+ joint.getWorldPosition(origin);joint.parent.getWorldQuaternion(inverse).invert()
+ hand.getWorldPosition(a).sub(origin).applyQuaternion(inverse).normalize()
+ d.copy(target).sub(origin).applyQuaternion(inverse).normalize()
+ joint.quaternion.premultiply(swing.setFromUnitVectors(a,d))
  }
  }
  }
