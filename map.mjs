@@ -12,9 +12,10 @@ export function groundY(x,z){
  const hill=Math.max(0,1-((x-10)**2+(z+29)**2)/43)
  const hollow=Math.max(0,1-((x+29)/2.1)**2-((z+4)/8)**2)
  const bridge=Math.abs(z)<1.4&&Math.abs(x+29)<2.6
- return 1.65*t*t*(3-2*t)+3.6*hill*hill-(bridge?0:.56*hollow)
+ const terrace=Math.abs(x)>15&&z< -9?Math.max(t,Math.min(1,(-z-9)/2)):t
+ return 1.65*terrace*terrace*(3-2*terrace)+3.6*hill*hill-(bridge?0:.56*hollow)
 }
-export function motion(p,dt,jump){
+export function motion(p,dt,jump,canMove=clear){
  const floor=groundY(p.x,p.z)
  p.y??=floor;p.vy??=0;p.vx??=0;p.vz??=0
  if(p.y<=floor+.001&&p.vy<=0)p.grace=.12
@@ -27,7 +28,28 @@ export function motion(p,dt,jump){
  p.grounded=p.y<=floor+.001
  for(const a of ['x','z']){
  const v='v'+a,next=p[a]+p[v]*dt
- if(clear(a==='x'?next:p.x,a==='z'?next:p.z))p[a]=next
+ const n=Math.max(1,Math.ceil(Math.abs(p[v]*dt)/.22))
+ for(let i=0;i<n;i++){
+ const dest=p[a]+p[v]*dt/n
+ if(!canMove(a==='x'?dest:p.x,a==='z'?dest:p.z)){p[v]=0;break}
+ p[a]=dest
+ }
  p[v]*=Math.exp(-7*dt)
+ }
+}
+
+export function inside(p){
+ return houses.findIndex(([x,z,s])=>Math.abs(p.x-x)<3.12*s&&Math.abs(p.z-z)<2.55*s)
+}
+
+export const trees=[]
+{
+ let seed=337
+ const R=()=> (seed=seed*16807%2147483647)/2147483647
+ for(let i=0;i<245;i++){
+ let x=R()*69-34.5,z=R()*69-34.5,s=.58+R()*.78
+ if(Math.abs(x)<3||Math.abs(z)<3||Math.abs(z-15)<2||!clear(x,z,2)||Math.abs(x)<24&&Math.abs(z)<22||mines.some(([a,b])=>Math.hypot(x-a,z-b)<3))continue
+ if(houses.some(([a,b])=>Math.abs(a-x)<2&&z>b&&z-b<6))continue
+ trees.push([x,z,s,i])
  }
 }

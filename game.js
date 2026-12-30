@@ -11,6 +11,8 @@ import {anvil,exchange} from './hearth.mjs'
 import {oathEffects} from './oath.js'
 import {interactions,journal,nearby} from './social-ui.js'
 import {allies,finale,people,goods,relation,maxHP,init} from './bonds.mjs'
+import {inside,rooms,streetAction,desk,remark} from './street.mjs'
+import {houses} from './map.mjs'
 import {skills} from './stats.mjs'
 import {roles} from './roles.mjs'
 import {regalia} from './regalia.js'
@@ -309,6 +311,17 @@ function hud(p){
  if(track==='stall')selected={...exchange,name:'Blade exchange'}
  if(selected)target=selected
  else if(!p.covenant&&allies(p).length>=3)target={name:'North bell',x:0,z:-31}
+ const room=inside(p)
+ const story=!selected&&!p.riding&&(!p.zone||p.zone==='alderfall')&&!(p.case>=4)&&!p.covenant&&!p.secret&&!p.craft
+ if(story){
+ if(!p.case)target=mines.map(([x,z],i)=>({x,z,i,name:'Rune ore'})).filter(q=>!w.stock[q.i]).sort((a,b)=>dist(p,a)-dist(p,b))[0]||target
+ if(p.case===1||p.case===2){
+ const i=p.case===1?1:0
+ target={...desk(i),name:rooms[i]}
+ if(room!==i)target.z=houses[i][1]+houses[i][2]*3.25
+ }
+ if(p.case===3)target=w.locals[4]
+ }
  radar(p,target)
  let contactable=nearby(w,p)
  $('prompt').textContent=contactable?'R　'+contactable.name+'   ·   '+relation(p.bonds?.[contactable.name]):''
@@ -327,6 +340,17 @@ function hud(p){
  $('task').innerHTML='<small>ABYSSAL RIFT　 /　 '+(p.ash||0)+' ash</small><br>North · Penance　 South · Return<br>West · Market　 East · Forge'
  $('action').textContent=dist(p,portal)<3?'Z　 Return':'E　 Interact'
  }else if(dist(p,{x:0,z:-31})<3)$('prompt').textContent='Z　 Step into the Rift'
+ if(story){
+ const cue=['Mine a blue vein','Inside Bram’s smithy','Inside the guildhall','Return to Lark'][p.case||0]
+ const lead=['Six workers went unpaid','Heat the iron stamp','Open the wage ledger','Or burn the page at the forge'][p.case||0]
+ $('task').innerHTML='<small>THE MISSING WAGES</small><br><b><span style="display:inline-block;transform:rotate('+direction+'rad)">↑</span> '+cue+' · '+Math.round(dist(p,target))+'m</b><br>'+lead
+ }
+ if(room>=0){
+ $('area').textContent=rooms[room];$('action').textContent='';$('prompt').textContent=streetAction(w,p)?'':'Approach the table · Exit south'
+ }
+ if(p.riding){$('area').textContent='Ore line';$('task').textContent='E  ·  Step down at any time'}
+ const useLabel=streetAction(w,p)
+ if(useLabel)$('action').textContent='E　 '+useLabel
  if(p.sneaking)$('area').textContent+=' · SNEAK'
  if(p.zone==='arena'||p.watch){
  $('task').textContent=p.watch?'Spectator · Drag to orbit · P to leave':'Seal · '+(p.side?'Eclipse':'Dawn')+' · '+p.warHP+' HP'
@@ -341,10 +365,21 @@ function hud(p){
  let el=labels[n]??=$('labels').appendChild(document.createElement('span'));n++;el.className='tag';el.textContent=name;el.hidden=false;el.style.left=(1+t.x)*50+'%';el.style.top=(1-t.y)*50+'%'
  }
  labels.forEach(l=>l.hidden=true)
+ if(room>=0){
+ const a=desk(room);tag(a.x,1.84,a.z,rooms[room])
+ return
+ }
+ if(w.cart&&dist(p,w.cart)<11)tag(w.cart.x,2.8,w.cart.z,w.cart.until>w.time?w.cart.line:'Ore cart · E to ride')
+ houses.forEach(([x,z,s],i)=>{if(dist(p,{x,z:z+3*s})<7)tag(x,3.55*s,z+2.85*s,rooms[i]+' · Walk in')})
  for(let [name,x,z] of sites)if(dist(p,{x,z})<13&&dist(p,{x,z})>=5)tag(x,2.37,z,name)
  if(dist(p,exchange)<13)tag(6,3,8,'Blade exchange')
  if(target.name==='Rune ore')tag(target.x,2.2,target.z,'◆')
- for(let b of people(w))if(dist(p,b)<5||selected===b)tag(b.x,b.down>w.time?.9:2.52,b.z,b.name+' · '+(b.wind>0?'⚠ Guard':b.down>w.time?'Wounded':b.vital<8?b.vital+'/8':b.task||b.job))
+ const speaker=people(w).filter(b=>dist(p,b)<2.75&&!b.angry&&!(b.down>w.time)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+ for(let b of people(w))if(dist(p,b)<5||selected===b){
+ const voice=b.barkUntil>w.time?b.bark:b===speaker&&remark(p,b)
+ const label=b.wind>0?'⚠ Guard':b.down>w.time?'Wounded':voice||(b.vital<8?b.vital+'/8':b.task||b.job)
+ tag(b.x,b.down>w.time?.9:2.52,b.z,b.name+' · '+label)
+ }
  for(const [x,z] of plots)if(dist(p,{x,z})<9){
  const shop=w.stores?.find(s=>s.x===x&&s.z===z)
  tag(x,shop?3.2:1,z,shop?shop.owner+' · '+(shop.paid>w.time?shop.clerk+' on duty':'M · Shop'):'M · Vacant plot')
@@ -357,6 +392,7 @@ function frame(now){
  let dt=Math.min(.065,(now-last)/1000);last=now;time+=dt
  if(playing&&!paused){
  yaw+=((+!!keys.ArrowRight)-(+!!keys.ArrowLeft))*dt*2.45
+ if(w.players[id]&&inside(w.players[id])>=0)yaw=0
  tick+=dt
  while(tick>=.05){tick-=.05;let u=input();if(online){if(ws.readyState===1)ws.send(JSON.stringify(u))}else step(w,{[id]:u},.05)}
  if(!completed&&w.players[id]?.covenant&&$('modal').hidden&&!contact){
@@ -367,7 +403,7 @@ function frame(now){
  }
  if(stage<3&&w.stage>=3&&w.players[id]?.msg==='The beacon burns'&&w.players[id].until>w.time)modal(true);stage=w.stage
  }
- scenery(w,dt);oaths(w)
+ scenery(w,dt,w.players[id]);oaths(w)
  if(!w.locals)init(w)
  for(let [i,b] of people(w).entries()){
  let a=b.flinch>w.time?['recoil',.3,b.flinch-w.time]:b.wind>0?['attack1',.75,b.wind]:b.gesture>w.time?['social',.85,b.gesture-w.time]:b.site===1&&w.phase===2?['hammer',1,1-time%1]:null
@@ -416,6 +452,12 @@ function frame(now){
  for(let l=.45;l<zoom;l+=.15)if(Math.max(Math.abs(pos.x+dx*l),Math.abs(pos.z+dz*l))<34.9&&!clear(pos.x+dx*l,pos.z+dz*l,.05)){d=Math.max(.5,l-.22);break}
  shake=Math.max(0,shake-dt)
  cam.position.set(pos.x+dx*d+Math.random()*shake,pos.y+1.22+Math.sin(pitch)*d,pos.z+dz*d);cam.lookAt(pos.x,pos.y+1.21,pos.z);cam.updateMatrixWorld()
+ const room=inside(p)
+ if(room>=0){
+ const [rx,rz,s]=houses[room],y=groundY(rx,rz)
+ cam.position.set(rx+(pos.x-rx)*.25,y+4.45*s,rz+5.65*s)
+ cam.lookAt(rx,y+.8*s,rz);cam.updateMatrixWorld()
+ }
  if(p.watch&&w.war){
  cam.position.set(196-Math.sin(yaw)*zoom*1.7,5+pitch*10,Math.cos(yaw)*zoom*1.7)
  cam.lookAt(196,0,0);cam.updateMatrixWorld()

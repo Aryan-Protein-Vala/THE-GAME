@@ -1,3 +1,5 @@
+import {trees} from './map.mjs'
+import {town} from './town.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {groundY,houses,sites,mines,clear} from './realm.mjs'
@@ -57,8 +59,10 @@ export function valley(scene){
  make(land,0x392b32,0,2.5,-15.49,4.6,5,.3)
  for(let j=-4;j<=4;j++){make(land,stone,j*1.1,7.85,-15.96,.68,1,.75);make(land,beam,j*.47,3.97,-15.25,.12,2,.14)}
  for(let j of [-1,1]){make(land,0x962e3a,j*3.3,4.8,-15.41,1.34,4.6,.18);make(land,light,j*3.3,4.82,-15.28,.65,.65,.09,box,.785)}
+ const fronts=[]
  for(let [x,z,s,i] of houses){
- let g=group(land,x,0,z);g.scale.setScalar(s)
+ const facade=group(scene);fronts.push(facade)
+ let g=group(facade,x,groundY(x,z),z);g.scale.setScalar(s)
  let roof=[0x334862,0xa6432a,0x3b6760][i]
  make(g,plaster,0,2.5,0,6.4,5,4.9);make(g,stone,0,.4,0,6.7,.8,5.1)
  make(g,plaster,0,5,0,4.48,4.48,4.84,box,.785)
@@ -80,22 +84,22 @@ export function valley(scene){
  for(let j=-2;j<=2;j++)make(g,0x815039,j*.31,1.26,2.7,.285,2.5,.15)
  make(g,light,.51,1.21,2.82,.11,.11,.11,rock);make(g,roof,0,5.9,2.55,1.35,2,.16);make(g,light,0,5.92,2.66,.69,.69,.1,box,.785)
  for(let j=-4;j<=4;j++)make(g,j%2?plaster:roof,j*.37,2.87,3.22,.37,.17,1.65).rotation.x=.32
+ batch(facade)
  }
+ const street=town(scene,make,group,batch,box,cyl,rock)
  for(let x of [-15,-5,5,15])for(let z of [-2.6,17]){
  make(land,beam,x,1.8,z,.15,3.6,.15);make(land,beam,x+.38,3.42,z,1.1,.13,.13)
  make(land,light,x+.73,2.96,z,.36,.65,.36);make(land,beam,x+.73,3.29,z,.34,.36,.34,cone)
  make(land,x<0?0x17667a:0xad3533,x,2.2,z,.7,1.6,.17);make(land,light,x,2.23,z+.117,.39,.39,.05,box,.785)
  }
- for(let i=0;i<245;i++){
- let x=R()*69-34.5,z=R()*69-34.5,s=.58+R()*.78
- if(Math.abs(x)<3||Math.abs(z)<3||Math.abs(z-15)<2||!clear(x,z,2)||Math.abs(x)<24&&Math.abs(z)<22||mines.some(([a,b])=>Math.hypot(x-a,z-b)<3))continue
+ for(const [x,z,s,i] of trees){
  make(land,beam,x,s*1.6,z,.26*s,3.2*s,.26*s,cyl)
  if(i%3)for(let j=0;j<3;j++)make(land,[0x17504b,0x236857,0x3e8658][j],x,(2.7+j*1.38)*s,z,(2-.27*j)*s,3.5*s,(2-.27*j)*s,cone)
  else for(let j=0;j<5;j++)make(land,[0xd26b29,0xffab33,0xe78931,0xe55c28,0xf0a336][j],x+Math.cos(j*4)*s,3.45*s+j*.42,z+Math.sin(j*4)*s,1.67*s,1.65*s,1.7*s,rock)
  }
  for(let i=0;i<4100;i++){
  let x=R()*70-35,z=R()*70-35
- if(Math.abs(x)<2||Math.abs(z)<2||Math.abs(z-15)<1.3||Math.abs(x+18)<1.3||Math.abs(x-19)<1.3||z<0&&z>-7&&Math.abs(x)<11)continue
+ if(!clear(x,z,.01)||Math.abs(x)<2||Math.abs(z)<2||Math.abs(z-15)<1.3||Math.abs(x+18)<1.3||Math.abs(x-19)<1.3||z<0&&z>-7&&Math.abs(x)<11)continue
  if(i%6===0)make(land,i%12?0xffcd46:0xfff7e5,x,.29,z,.105,.105,.105,rock)
  for(let j of [-1,1])make(land,i%2?0x9fbe4c:0x588f44,x,.12,z,.071,.21+R()*.37,.066,cone,j*.38)
  }
@@ -254,7 +258,8 @@ export function valley(scene){
  let m=new T.Sprite(glowMat);m.scale.setScalar(2.55);m.position.set(2.48*j,2.3,z);walk.add(m);halos.push(m)
  }
  
- return (w,dt)=>{
+ return (w,dt,player)=>{
+ street(w,player,fronts)
  for(let [i,s] of (w.shops||[]).entries()){
  if(!shops[i])newShop(s)
  shops[i].forEach((b,j)=>b.visible=j<s.stock)

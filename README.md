@@ -12,6 +12,17 @@ Open **LivingRealm.html** in a desktop browser with WebGL 2, a keyboard and a mo
 
 On the development Mac, double-click **Play Alderfall.command**. On another computer, install Node.js (tested with Node 25), run `npm ci` and `npm start`, then open http://127.0.0.1:4173/. Choose **Join shared village** in two windows to try co-op.
 
+## The Missing Wages
+
+Mine a blue vein with **E**. The stamp you uncover leads to Bram’s smithy on the east side of the square. Walk in through the south door, approach the coals and press **E**. Follow the trail west to the guildhall. Your decision about the ledger changes who trusts you.
+
+![Inside Bram’s smithy](previews/inside-forge.jpg)
+
+* Walk into any of ten houses from the south. Use **E** at the back table. Walk toward the bottom of the screen to leave.
+* Stand beside the ore cart on the east–west road. **E** boards or dismounts. The driver has room for one passenger and little patience for anyone blocking the wheels.
+* Try running into a villager twice within 15 seconds. Friends are more forgiving. A stranger may run or fight. Check **Tab** for memories.
+* Ore blocks your path until mined. A depleted vein waits to regrow if you stand on it.
+
 ## Choose your kin
 
 [Human](previews/kin-0.jpg) · [Elf](previews/kin-1.jpg) · [Beastman](previews/kin-2.jpg) · [Dwarf](previews/kin-3.jpg)

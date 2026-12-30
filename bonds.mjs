@@ -1,3 +1,4 @@
+import {inside} from './map.mjs'
 import {deed,report,sees} from './hearth.mjs'
 import {dist,clear,sites} from './map.mjs'
 export const stands=[[-10,4],[10,4],[-10,7],[10,7],[-15,4],[15,4]]
@@ -23,7 +24,8 @@ const stories=[
 const fire=(w,p,msg)=>{p.msg=msg;p.until=w.time+4}
 export const people=w=>w.bots.concat(w.locals||[])
 export function init(w){
- if(!w.locals)w.locals=[0,1,2,5].map((s,i)=>({name:stories[10+i][0],job:sites[s][0],site:s,x:sites[s][1],z:sites[s][2],k:[1,2,3,0][i],yaw:i===3?Math.PI:0})).concat({name:'Lark',job:'Chronicler',x:-1.55,z:14.55,k:1,yaw:.7})
+ if(!w.locals)w.locals=[0,1,2,5].map((s,i)=>({name:stories[10+i][0],job:sites[s][0],site:s,x:sites[s][1]+(s===0?-1.28:s===1?1.28:0),z:sites[s][2],k:[1,2,3,0][i],yaw:i===3?Math.PI:0})).concat({name:'Lark',job:'Chronicler',x:-1.55,z:14.55,k:1,yaw:.7})
+ for(const b of w.locals)if(b.site<2&&b.x===sites[b.site][1])b.x+=b.site===0?-1.28:1.28
  w.shops??=[]
  for(let [i,b] of people(w).entries()){
  if(b.vital==null)Object.assign(b,{vital:8,affinity:{},nature:stories[i][2],line:stories[i][1],aggressive:[2,4,6,7,11,13].includes(i)})
@@ -55,6 +57,7 @@ export function quest(p,b,r){
 export function greeting(w,p,b){
  const r=p.bonds?.[b.name]
  if(b.down>w.time)return 'Please… a rune will get me back on my feet.'
+ if(b.name==='Lark'&&p.case===3)return 'You found the missing page! Show it to me out here with E.'
  if(r?.trust<=-3)return 'I remember your blade. You owe me more than an apology.'
  if(r?.quest)return quest(p,b,r)
  if(r?.done&&r.trust>=3)return 'Welcome home. I still remember how you helped me.'
@@ -145,6 +148,7 @@ export function wound(w,p,id,b){
  if(runner&&!witnesses.some(t=>t.aggressive)){p.report=runner.name;p.reportExpires=w.time+30}
  else report(w,p,id)
  }
+ b.bark=b.aggressive?'You bastard! I’ll make you regret that!':'Help! Someone call the Watch!';b.barkUntil=w.time+3
  if(!b.vital){b.down=w.time+38;b.angry='';b.wind=0;headline(w,b.name+' fell. A healing rune can revive them.')}
  fire(w,p,b.name+'  •  '+(b.vital?'Enemy   '+b.vital+'/8':'Wounded • R to offer aid'))
 }
@@ -161,7 +165,7 @@ export function life(w,dt){
  if(!b.vital)b.vital=8
  if(b.busy>w.time||b.flinch>w.time){b.interrupt=true;continue}
  let p=w.players[b.angry]
- if(!p||w.time>=b.until||dist(b,p)>10&&b.name!=='Finn'){b.angry='';b.wind=0;continue}
+ if(!p||inside(p)>=0||p.riding||w.time>=b.until||dist(b,p)>10&&b.name!=='Finn'){b.angry='';b.wind=0;continue}
  b.interrupt=true
  let d=dist(b,p),dir=Math.atan2(p.x-b.x,p.z-b.z)
  b.yaw=dir+(b.aggressive?0:Math.PI)

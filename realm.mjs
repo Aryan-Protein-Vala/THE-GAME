@@ -1,3 +1,4 @@
+import {walkable,unstick,streetTick,streetAction,interact,inside,bump,ride} from './street.mjs'
 import {roles,pvpDamage,guardReward,protectedBy} from './roles.mjs'
 import {direct,desk,deskCommand} from './director.mjs'
 import {egoPower,staffed,storefront} from './items.mjs'
@@ -17,7 +18,7 @@ export function realm(){
  foes:[[-11,11],[12,10],[-23,20],[22,18],[14,-24],[-12,-25],[0,-28]].map(([x,z],i)=>({x,z,ox:x,oz:z,hp:i===6?12:3,max:i===6?12:3,dead:0,cd:0,yaw:0}))}
 }
 export function join(w,id,k){
- w.players[id]={x:0,z:16,k,yaw:Math.PI,hp:6,ore:0,runes:0,coins:0,works:0,kills:0,secret:0,craft:0,smith:0,inv:0,act:'',left:0,combo:0,last:-5,msg:'Find the blue crystals beyond the road',until:w.time+5}
+ w.players[id]={x:0,z:16,k,yaw:Math.PI,hp:6,ore:0,runes:0,coins:0,works:0,kills:0,secret:0,craft:0,smith:0,inv:0,act:'',left:0,combo:0,last:-5,msg:'Lark • Six miners never got paid. Find their stamp in the blue ore.',until:w.time+5}
 }
 const tell=(w,p,t)=>{p.msg=t;p.until=w.time+3.6}
 function record(w,t){w.log.unshift(t);w.log.length=Math.min(9,w.log.length)}
@@ -41,7 +42,7 @@ function use(w,p,id,q){
  switch(q.name){
  case 'Rune ore':
  if(w.stock[q.i]>0)return s('This vein is depleted')
- w.stock[q.i]=26;if(p.tool?.dur){p.ore++;p.tool.dur--}p.mined=(p.mined||0)+1;xp(p,12);if(w.era==='Golden'&&p.mined%6===0)p.ore++;p.ore+=p.k===3?2:1;p.runes++;s('+'+(p.k===3?2:1)+' ore    +1 rune');break
+ const discovery=!p.case;if(discovery)p.case=1;w.stock[q.i]=26;if(p.tool?.dur){p.ore++;p.tool.dur--}p.mined=(p.mined||0)+1;xp(p,12);if(w.era==='Golden'&&p.mined%6===0)p.ore++;p.ore+=p.k===3?2:1;p.runes++;s(discovery?'You found an iron stamp. Take it inside Bram’s smithy.':'+'+(p.k===3?2:1)+' ore    +1 rune');break
  case 'Guild':
  if(w.phase||c.Guild<6)return s('A blade is in production. Try the forge.')
  if(c.Elders<12)return s('Treasury low • Return crowns to the elder')
@@ -82,6 +83,8 @@ function advanceShot(w,p,id,dt){
  p.shot=null
 }
 function playerStep(w,p,id,u,dt){
+ if(ride(w,p,u))return
+ unstick(w,p)
  advanceShot(w,p,id,dt)
  if(p.zone==='arena'&&['swap','duel','rift','call'].includes(u.action))u.action=''
  if(p.watch&&w.war&&u.action!=='spectate'){u.action='';u.x=u.z=0}
@@ -89,7 +92,13 @@ function playerStep(w,p,id,u,dt){
  p.inv=Math.max(0,(p.inv||0)-dt);p.left=Math.max(0,(p.left||0)-dt);updateHero(w,p,id,u,dt)
  if(deskCommand(u.action))desk(w,p,u.action)
  grow(w,p,u.action,dt);frontier(w,p,id,u.action)
- motion(p,dt,u.action==='jump'&&p.left<=0)
+ motion(p,dt,u.action==='jump'&&p.left<=0,(x,z)=>walkable(w,x,z))
+ if(u.action==='use'&&p.left<=0&&streetAction(w,p)){
+ interact(w,p,id)
+ if(!p.riding)act(p,'social',.55)
+ return
+ }
+ if(inside(p)>=0&&(u.action==='use'||u.action==='hurt'||u.action?.includes(':'))){tell(w,p,'Approach the worktable or step outside');return}
  if(p.zone==='abyss'&&u.action==='use')u.action=''
  if(u.action==='skill3'&&p.k===0&&p.diplomat>w.time)u.action='parry'
  if(u.action==='call')call(w,p,id)
@@ -109,7 +118,7 @@ function playerStep(w,p,id,u,dt){
  p.yaw=Math.atan2(b.x-p.x,b.z-p.z)
  if(cmd==='hand'&&dist(p,b)>1.02&&!b.angry){
  let x=b.x-Math.sin(p.yaw)*1.02,z=b.z-Math.cos(p.yaw)*1.02
- if(clear(x,z)) {p.x=x;p.z=z}
+ if(walkable(w,x,z)) {p.x=x;p.z=z}
  }
  action(w,p,id,b,cmd)
  if(!b.angry)b.busy=w.time+1
@@ -165,12 +174,13 @@ function playerStep(w,p,id,u,dt){
  let x=p.x+dt*p.walkX,z=p.z+dt*p.walkZ
  p.slope=Math.atan2(groundY(x,z)-groundY(p.x,p.z),Math.hypot(x-p.x,z-p.z))*180/Math.PI
  if(p.grounded&&p.slope>42){x=p.x;z=p.z}
- if(clear(x,p.z))p.x=x;if(clear(p.x,z))p.z=z
- if(speed&&p.act!=='roll')for(let resident of people(w)){
+ if(walkable(w,x,p.z))p.x=x;if(walkable(w,p.x,z))p.z=z
+ if(speed&&inside(p)<0)for(let resident of people(w)){
  let d=dist(p,resident)
  if(d>0&&d<.82&&!(resident.down>w.time)){
  let a=near(resident,p),nx=resident.x+Math.sin(a)*.82,nz=resident.z+Math.cos(a)*.82
- if(clear(nx,nz)){p.x=nx;p.z=nz}
+ if((p.moving===2||p.act==='roll')&&Math.cos(p.yaw-near(p,resident))>.35)bump(w,p,id,resident)
+ if(walkable(w,nx,nz)){p.x=nx;p.z=nz}
  }
  }
  if(p.act&&!p.hit&&p.left<=p.duration*.49){
@@ -224,7 +234,9 @@ export function step(w,inputs,dt){
  w.orderAt=w.time+35
  const listing=w.market.find(s=>staffed(w,storefront(w,s.owner))&&s.item&&s.item.dur>=40&&w.cash.Elders>=s.price+24)
  if(listing){w.cash.Elders-=listing.price;listing.till=listing.price;record(w,'Watch bought '+listing.item.name+' for '+listing.price);listing.item=null}
- }w.stock=w.stock.map(t=>Math.max(0,t-dt))
+ }
+ streetTick(w,dt)
+ w.stock=w.stock.map((t,i)=>t>0&&t<=dt&&Object.values(w.players).some(p=>dist(p,point(mines[i]))<1.2)?.5:Math.max(0,t-dt))
  for(let [id,p] of Object.entries(w.players)){let u=inputs[id]||{};playerStep(w,p,id,u,dt);u.action=''}
  life(w,dt);live(w,dt,record)
  let c=w.cash
@@ -262,7 +274,7 @@ export function step(w,inputs,dt){
  f.orb=null
  f.cd=f.enraged?.25:f.max>3?1.1:1.55
  for(let p of Object.values(w.players)){
- if(p.duel||dist(p,{x:6,z:8})<3||dist(source,p)>range||p.y>groundY(p.x,p.z)+1||p.inv>0)continue
+ if(p.riding||inside(p)>=0||p.duel||dist(p,{x:6,z:8})<3||dist(source,p)>range||p.y>groundY(p.x,p.z)+1||p.inv>0)continue
  if(p.act==='parry'&&p.left>.24-Math.min(.14,power(p,'DEX')*.004)-(p.hidden.Composure?.015:0)){
  p.guards=(p.guards||0)+1;f.poise=0;f.stun=w.time+2
  if(p.diplomat>w.time)p.mana+=18
@@ -279,7 +291,7 @@ export function step(w,inputs,dt){
  }
  continue
  }
- let p=Object.values(w.players).filter(p=>!p.duel&&dist(p,{x:6,z:8})>=3&&Math.hypot(f.ox-p.x,f.oz-p.z)<8).sort((a,b)=>dist(a,f)-dist(b,f))[0]
+ let p=Object.values(w.players).filter(p=>!p.riding&&inside(p)<0&&!p.duel&&dist(p,{x:6,z:8})>=3&&Math.hypot(f.ox-p.x,f.oz-p.z)<8).sort((a,b)=>dist(a,f)-dist(b,f))[0]
  let q=p||{x:f.ox,z:f.oz};f.yaw=near(f,q)
  const speed=(f.kind==='Briar'?3.35:f.kind==='Sentinel'?1.3:2)*(f.slow>w.time?.3:1)
  if(p&&f.kind==='Cinder'&&dist(f,p)>2.6&&dist(f,p)<7&&f.cd<=0){

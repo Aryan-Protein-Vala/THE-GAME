@@ -37,7 +37,7 @@ function go(b,job,xy,ix=-1){b.task=job;b.path=route(b,point(xy));b.ix=ix}
 function walk(b,dt,i){
  let q=b.path[0];if(!q)return false
  let d=dist(b,q)
- if(d<(b.path.length===1?.7:.14)){b.path.shift();return !!b.path.length}
+ if(d<(b.path.length===1?(b.task==='Mining'?1.25:.7):.14)){b.path.shift();return !!b.path.length}
  b.yaw=Math.atan2(q.x-b.x,q.z-b.z)
  let speed=2.2+i%3*.25+Math.min(.9,b.works*.15),t=Math.min(1,speed*dt/d)
  b.x+=(q.x-b.x)*t;b.z+=(q.z-b.z)*t;b.moving=1

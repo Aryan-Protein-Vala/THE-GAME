@@ -48,7 +48,7 @@ const accounts=new Map(w.profiles||[])
 delete w.profiles
 const sessions=new Map()
 function character(p){
- const {shot,bolt,act,left,duration,hit,queue,socialQueue,q,target,victim,duel,duelHP,request,inv,wind,moving,msg,until,forge,...rest}=p
+ const {riding,shot,bolt,act,left,duration,hit,queue,socialQueue,q,target,victim,duel,duelHP,request,inv,wind,moving,msg,until,forge,...rest}=p
  return rest
 }
 backDeposits(w,accounts.values())

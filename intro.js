@@ -7,11 +7,11 @@ export const lines=[
 ]
 export function awakening(p,age){
  const panel=document.getElementById('origin')
- panel.hidden=age<0||age>=60||p.originDone
+ panel.hidden=!!p.case||p.riding||age<0||age>=30||p.originDone
  if(panel.hidden)return
- const i=Math.floor(age/20)
+ const i=Math.floor(age/10)
  if(panel.dataset.page!==String(i)){
  panel.dataset.page=i
- panel.innerHTML='<small>LARK　 /　 '+stories[p.k][0]+'</small><br>'+lines[p.k][i]+'<small>　 Esc · skip</small>'
+ panel.innerHTML='<small>LARK　 /　 '+stories[p.k][0]+'</small><br>'+[lines[p.k][0],'Six miners went unpaid. The guild says they never worked.','Find the iron stamp in a blue vein. Bram can read it.'][i]+'<small>　 Esc · skip</small>'
  }
 }
